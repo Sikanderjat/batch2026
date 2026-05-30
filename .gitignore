@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+.env
+.venv/
+venv/
+
+instance/
+app/static/uploads/
+static/uploads/
+
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# User data and sensitive files
+profile_pics/
+cookie.txt
+*.zip
+*.xlsx
+tmp/
+

@@ -1,0 +1,492 @@
+{% extends "base.html" %}
+
+{% block title %}Chat Monitoring | Admin | Batch Community{% endblock %}
+
+{% block head %}
+<style>
+    .monitoring-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 40px 24px;
+    }
+    .monitoring-header {
+        margin-bottom: 32px;
+    }
+    .monitoring-header p {
+        font-family: "Playfair Display", serif;
+        font-size: 1.1rem;
+        font-style: italic;
+        color: #D4AF37;
+    }
+    .monitoring-header h1 {
+        font-family: "Playfair Display", serif;
+        font-size: 2.8rem;
+        color: #EAEAEA;
+        margin-top: 8px;
+    }
+
+    /* Tab controls */
+    .monitor-tabs {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 24px;
+    }
+    .monitor-tab {
+        padding: 10px 24px;
+        border-radius: 12px 12px 0 0;
+        border: 1px solid #2a2a2a;
+        border-bottom: none;
+        background: transparent;
+        color: #9ca3af;
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .monitor-tab.active {
+        background: #191919;
+        color: #D4AF37;
+        border-color: #D4AF37;
+    }
+    .monitor-tab:hover:not(.active) {
+        color: #EAEAEA;
+    }
+
+    /* Panels */
+    .monitor-panel {
+        display: none;
+        background: #191919;
+        border: 1px solid #2a2a2a;
+        border-radius: 0 16px 16px 16px;
+        padding: 24px;
+        min-height: 500px;
+    }
+    .monitor-panel.active {
+        display: block;
+    }
+
+    /* Selector */
+    .dm-selector {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        margin-bottom: 24px;
+    }
+    .selector-group {
+        flex: 1;
+        min-width: 200px;
+    }
+    .selector-group label {
+        display: block;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        color: #9ca3af;
+        margin-bottom: 8px;
+        font-weight: 600;
+    }
+    .selector-group select {
+        width: 100%;
+        background: #121212;
+        border: 1px solid #2a2a2a;
+        border-radius: 8px;
+        padding: 10px 14px;
+        color: #EAEAEA;
+        font-size: 0.85rem;
+        outline: none;
+        font-family: "Inter", sans-serif;
+        appearance: none;
+        cursor: pointer;
+    }
+    .selector-group select:focus {
+        border-color: #D4AF37;
+    }
+    .view-conv-btn {
+        padding: 10px 28px;
+        background: linear-gradient(135deg, #D4AF37 0%, #c4a030 100%);
+        border: none;
+        border-radius: 8px;
+        color: #121212;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .view-conv-btn:hover {
+        transform: scale(1.03);
+        box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+    }
+
+    /* Conversation viewer */
+    .conv-viewer {
+        background: #121212;
+        border: 1px solid #2a2a2a;
+        border-radius: 12px;
+        max-height: 500px;
+        overflow-y: auto;
+        padding: 20px;
+    }
+    .conv-viewer::-webkit-scrollbar {
+        width: 5px;
+    }
+    .conv-viewer::-webkit-scrollbar-thumb {
+        background: #2a2a2a;
+        border-radius: 3px;
+    }
+    .conv-empty {
+        text-align: center;
+        color: #4b5563;
+        padding: 60px 20px;
+        font-size: 0.85rem;
+    }
+    .conv-msg {
+        display: flex;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid rgba(42, 42, 42, 0.5);
+        animation: conv-in 0.3s ease;
+    }
+    @keyframes conv-in {
+        0% { opacity: 0; transform: translateX(-8px); }
+        100% { opacity: 1; transform: translateX(0); }
+    }
+    .conv-msg:last-child {
+        border-bottom: none;
+    }
+    .conv-msg-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #D4AF37, #b8941f);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.75rem;
+        color: #121212;
+        flex-shrink: 0;
+    }
+    .conv-msg-body {
+        flex: 1;
+        min-width: 0;
+    }
+    .conv-msg-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 4px;
+    }
+    .conv-msg-name {
+        font-weight: 600;
+        font-size: 0.82rem;
+        color: #EAEAEA;
+    }
+    .conv-msg-time {
+        font-size: 0.65rem;
+        color: #6b7280;
+    }
+    .conv-msg-content {
+        font-size: 0.85rem;
+        color: #d1d5db;
+        line-height: 1.5;
+    }
+    .conv-msg-deleted {
+        font-style: italic;
+        opacity: 0.5;
+    }
+    .conv-msg-delete-btn {
+        background: rgba(239, 68, 68, 0.15);
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        color: #ef4444;
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        font-size: 0.7rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: all 0.2s;
+        align-self: center;
+    }
+    .conv-msg-delete-btn:hover {
+        background: rgba(239, 68, 68, 0.3);
+        border-color: #ef4444;
+    }
+
+    /* Stats bar */
+    .stats-bar {
+        display: flex;
+        gap: 16px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+    }
+    .stat-chip {
+        background: rgba(212, 175, 55, 0.08);
+        border: 1px solid rgba(212, 175, 55, 0.15);
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 0.72rem;
+        color: #D4AF37;
+        font-weight: 500;
+    }
+    .stat-chip strong {
+        font-weight: 700;
+    }
+
+    /* Global log viewer */
+    .global-log-controls {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 16px;
+        align-items: center;
+    }
+    .global-log-controls button {
+        padding: 8px 20px;
+        background: transparent;
+        border: 1px solid #2a2a2a;
+        border-radius: 8px;
+        color: #EAEAEA;
+        font-size: 0.75rem;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .global-log-controls button:hover {
+        border-color: #D4AF37;
+        color: #D4AF37;
+    }
+    .global-page-info {
+        font-size: 0.7rem;
+        color: #6b7280;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="monitoring-container">
+    <div class="monitoring-header">
+        <p>God Mode</p>
+        <h1>Chat Monitoring</h1>
+    </div>
+
+    <!-- Tabs -->
+    <div class="monitor-tabs">
+        <button class="monitor-tab active" onclick="switchTab('dm')" id="tab-dm">Private Messages</button>
+        <button class="monitor-tab" onclick="switchTab('global')" id="tab-global">Global Chat Log</button>
+    </div>
+
+    <!-- DM Monitor Panel -->
+    <div class="monitor-panel active" id="panel-dm">
+        <div class="dm-selector">
+            <div class="selector-group">
+                <label for="selectUser1">Student A</label>
+                <select id="selectUser1">
+                    <option value="">Select a student...</option>
+                    {% for s in students %}
+                    <option value="{{ s.user_id }}">{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="selector-group">
+                <label for="selectUser2">Student B</label>
+                <select id="selectUser2">
+                    <option value="">Select a student...</option>
+                    {% for s in students %}
+                    <option value="{{ s.user_id }}">{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button class="view-conv-btn" onclick="viewConversation()">View Conversation</button>
+        </div>
+
+        <div id="dmStats" class="stats-bar" style="display:none;"></div>
+
+        <div class="conv-viewer" id="dmConvViewer">
+            <div class="conv-empty">
+                <p>Select two students and click "View Conversation" to see their private message history.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Chat Panel -->
+    <div class="monitor-panel" id="panel-global">
+        <div class="global-log-controls">
+            <button onclick="loadGlobalPage('prev')">◀ Prev</button>
+            <span class="global-page-info" id="globalPageInfo">Page 1</span>
+            <button onclick="loadGlobalPage('next')">Next ▶</button>
+        </div>
+
+        <div id="globalStats" class="stats-bar" style="display:none;"></div>
+
+        <div class="conv-viewer" id="globalConvViewer">
+            <div class="conv-empty">
+                <p>Loading global chat log...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+(function() {
+    'use strict';
+
+    const socket = io({ transports: ['websocket', 'polling'] });
+    let globalPage = 1;
+    let globalTotalPages = 1;
+
+    socket.on('connect', function() {
+        console.log('Admin monitor connected');
+    });
+
+    // ─── Tab switching ───────────────────────────────────────────
+    window.switchTab = function(tab) {
+        document.querySelectorAll('.monitor-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.monitor-panel').forEach(p => p.classList.remove('active'));
+
+        document.getElementById('tab-' + tab).classList.add('active');
+        document.getElementById('panel-' + tab).classList.add('active');
+
+        if (tab === 'global') {
+            loadGlobalLog(1);
+        }
+    };
+
+    // ─── DM Monitor ─────────────────────────────────────────────
+    window.viewConversation = function() {
+        const u1 = document.getElementById('selectUser1').value;
+        const u2 = document.getElementById('selectUser2').value;
+
+        if (!u1 || !u2) {
+            alert('Please select both students.');
+            return;
+        }
+        if (u1 === u2) {
+            alert('Please select two different students.');
+            return;
+        }
+
+        socket.emit('admin_monitor', {
+            user1_id: parseInt(u1),
+            user2_id: parseInt(u2),
+        });
+    };
+
+    socket.on('admin_monitor_response', function(data) {
+        const viewer = document.getElementById('dmConvViewer');
+        const stats = document.getElementById('dmStats');
+
+        if (!data.messages || data.messages.length === 0) {
+            viewer.innerHTML = '<div class="conv-empty"><p>No messages found between these students.</p></div>';
+            stats.style.display = 'none';
+            return;
+        }
+
+        // Stats
+        stats.style.display = 'flex';
+        const totalMsgs = data.messages.length;
+        const deletedMsgs = data.messages.filter(m => m.is_deleted).length;
+        stats.innerHTML = `
+            <div class="stat-chip">Total: <strong>${totalMsgs}</strong></div>
+            <div class="stat-chip">Deleted: <strong>${deletedMsgs}</strong></div>
+            <div class="stat-chip">Active: <strong>${totalMsgs - deletedMsgs}</strong></div>
+        `;
+
+        // Messages
+        viewer.innerHTML = '';
+        data.messages.forEach(m => {
+            viewer.appendChild(createConvMsg(m));
+        });
+    });
+
+    // ─── Global Log ──────────────────────────────────────────────
+    function loadGlobalLog(page) {
+        globalPage = page;
+        fetch('/chat/api/history/global?page=' + page + '&per_page=50')
+            .then(r => r.json())
+            .then(data => {
+                globalTotalPages = data.total_pages;
+                document.getElementById('globalPageInfo').textContent =
+                    'Page ' + data.page + ' of ' + data.total_pages + ' (' + data.total + ' messages)';
+
+                const globalStats = document.getElementById('globalStats');
+                globalStats.style.display = 'flex';
+                globalStats.innerHTML = `
+                    <div class="stat-chip">Total: <strong>${data.total}</strong></div>
+                    <div class="stat-chip">Page: <strong>${data.page}/${data.total_pages}</strong></div>
+                `;
+
+                const viewer = document.getElementById('globalConvViewer');
+                if (data.messages.length === 0) {
+                    viewer.innerHTML = '<div class="conv-empty"><p>No global messages yet.</p></div>';
+                    return;
+                }
+
+                viewer.innerHTML = '';
+                data.messages.forEach(m => {
+                    viewer.appendChild(createConvMsg(m));
+                });
+            });
+    }
+
+    window.loadGlobalPage = function(dir) {
+        if (dir === 'prev' && globalPage > 1) loadGlobalLog(globalPage - 1);
+        if (dir === 'next' && globalPage < globalTotalPages) loadGlobalLog(globalPage + 1);
+    };
+
+    // ─── Delete ──────────────────────────────────────────────────
+    window.adminDeleteMsg = function(msgId) {
+        if (!confirm('Delete this message? This action cannot be undone.')) return;
+        socket.emit('delete_message', { message_id: msgId });
+
+        // Optimistic UI update
+        const el = document.getElementById('admin-msg-' + msgId);
+        if (el) {
+            el.classList.add('conv-msg-deleted');
+            const content = el.querySelector('.conv-msg-content');
+            if (content) content.textContent = '🗑 This message was deleted.';
+            const btn = el.querySelector('.conv-msg-delete-btn');
+            if (btn) btn.remove();
+        }
+    };
+
+    // ─── Helpers ─────────────────────────────────────────────────
+    function createConvMsg(m) {
+        const div = document.createElement('div');
+        div.className = 'conv-msg' + (m.is_deleted ? ' conv-msg-deleted' : '');
+        div.id = 'admin-msg-' + m.id;
+
+        const initial = m.sender_name ? m.sender_name[0].toUpperCase() : '?';
+        const time = m.timestamp ? new Date(m.timestamp).toLocaleString() : '';
+        const content = m.is_deleted ? '🗑 This message was deleted.' : m.content;
+
+        let deleteBtn = '';
+        if (!m.is_deleted) {
+            deleteBtn = `<button class="conv-msg-delete-btn" onclick="adminDeleteMsg(${m.id})" title="Delete message">🗑</button>`;
+        }
+
+        div.innerHTML = `
+            <div class="conv-msg-avatar">${initial}</div>
+            <div class="conv-msg-body">
+                <div class="conv-msg-header">
+                    <span class="conv-msg-name">${m.sender_name}</span>
+                    <span class="conv-msg-time">${time}</span>
+                </div>
+                <div class="conv-msg-content">${content}</div>
+            </div>
+            ${deleteBtn}
+        `;
+        return div;
+    }
+
+})();
+</script>
+{% endblock %}

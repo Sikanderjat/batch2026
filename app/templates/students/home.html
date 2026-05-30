@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Home | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto flex min-h-[82vh] w-full max-w-6xl items-center px-6 py-24 md:px-10">
+    <div class="max-w-3xl">
+        <p class="font-display text-base italic tracking-wide text-cinema-gold md:text-lg">A Journey We'll Always Carry</p>
+        <h1 class="mt-4 font-display text-5xl font-semibold leading-tight text-cinema-text sm:text-6xl lg:text-7xl">Batch 2022-26</h1>
+        <p class="mt-6 max-w-2xl text-base leading-relaxed text-cinema-muted md:text-lg">
+            Four unforgettable years of friendships, milestones, and late-night dreams.
+            This yearbook is our cinematic memory vault where every face, note, and frame lives on.
+        </p>
+
+        <div class="mt-10 flex flex-wrap items-center gap-4">
+            <a href="{{ url_for('students.directory') }}" class="rounded-full border border-cinema-gold bg-cinema-gold px-8 py-3 text-xs font-semibold uppercase tracking-[0.24em] text-cinema-bg transition hover:brightness-110">
+                Click To Start The Journey
+            </a>
+            <a href="{{ url_for('students.memories_gallery') }}" class="rounded-full border border-cinema-line px-8 py-3 text-xs font-semibold uppercase tracking-[0.24em] text-cinema-text transition hover:border-cinema-gold hover:text-cinema-gold">
+                Enter The Archive
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="mx-auto w-full max-w-6xl space-y-14 px-6 pb-24 pt-6 md:px-10">
+    <article class="rounded-2xl border border-cinema-line bg-cinema-panel/70 p-8">
+        <h2 class="font-display text-4xl leading-tight text-cinema-text sm:text-5xl">A Goodbye Worth Remembering</h2>
+        <p class="mt-6 max-w-3xl text-base leading-relaxed text-cinema-muted">
+            Not every ending feels this alive. We built stories in classrooms, canteens, labs,
+            and corridors that now echo with nostalgia. This space preserves those moments with
+            warmth, elegance, and the quiet magic of memory.
+        </p>
+    </article>
+
+    <div class="flex justify-center">
+        <figure class="w-full max-w-md -rotate-2 rounded-sm border border-stone-300 bg-stone-100 p-3 shadow-2xl shadow-black/40">
+            <img
+                src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=80"
+                alt="Batch memories"
+                class="h-72 w-full object-cover sm:h-80"
+            >
+            <figcaption class="pt-2 text-center font-hand text-2xl text-zinc-800">the chapter we will replay forever</figcaption>
+        </figure>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Event | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-4xl px-6 py-14 md:px-10">
+    <header class="mb-8">
+        <p class="font-display text-lg italic text-cinema-gold">Archive Editor</p>
+        <h1 class="mt-2 font-display text-5xl text-cinema-text">Edit Event</h1>
+    </header>
+
+    <form method="post" enctype="multipart/form-data" class="space-y-4 rounded-2xl border border-cinema-line bg-cinema-panel/80 p-6">
+        {{ form.csrf_token }}
+        {{ form.hidden_tag() }}
+        {{ form.title(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text') }}
+        {{ form.description(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text', rows='3') }}
+        {{ form.date(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text') }}
+        {{ form.location(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text') }}
+        {{ form.images(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 font-mono text-sm text-cinema-text', rows='4') }}
+        {{ form.event_image(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text') }}
+        {{ form.submit(class_='rounded-full border border-cinema-gold bg-cinema-gold px-6 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-cinema-bg') }}
+    </form>
+</section>
+{% endblock %}

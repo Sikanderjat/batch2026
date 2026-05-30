@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Memories Gallery | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-6xl px-6 py-16 md:px-10">
+    <header class="mb-10">
+        <h1 class="font-display text-5xl text-cinema-text sm:text-6xl">The Archive</h1>
+        <p class="mt-4 max-w-2xl text-cinema-muted">A cinematic collection of fleeting moments, frozen for the years ahead.</p>
+    </header>
+
+    <form method="get" class="mb-8 flex flex-wrap items-center gap-3">
+        <button type="submit" class="rounded-full px-5 py-2 text-xs uppercase tracking-[0.16em] {{ 'border border-cinema-gold bg-cinema-gold text-cinema-bg' if not category else 'border border-cinema-line text-cinema-text' }}">All Memories</button>
+        <input type="text" name="category" value="{{ category }}" placeholder="Category" class="rounded-full border border-cinema-line bg-transparent px-4 py-2 text-sm text-cinema-text placeholder:text-cinema-muted">
+        <input type="number" name="per_page" value="{{ per_page }}" min="1" max="100" class="w-24 rounded-full border border-cinema-line bg-transparent px-4 py-2 text-sm text-cinema-text">
+        <button type="submit" class="rounded-full border border-cinema-gold px-5 py-2 text-xs uppercase tracking-[0.16em] text-cinema-gold">Filter</button>
+    </form>
+
+    {% if memories %}
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {% for memory in memories %}
+                <article class="group overflow-hidden rounded-2xl border border-cinema-line bg-cinema-panel/80 transition hover:border-cinema-gold/70">
+                    <img src="{{ url_for('static', filename='uploads/memories/' ~ memory.image_path) }}" alt="Memory" class="h-52 w-full object-cover transition duration-300 group-hover:scale-[1.02]">
+                    <div class="p-4">
+                        <p class="text-xs uppercase tracking-[0.18em] text-cinema-gold/90">{{ memory.category or 'Memory' }}</p>
+                        <p class="mt-2 font-hand text-2xl leading-snug text-cinema-text">{{ memory.caption or 'A frame from our album.' }}</p>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <section class="rounded-2xl border border-dashed border-cinema-line bg-cinema-panel/70 p-14 text-center text-cinema-muted">
+            No memories found for this view.
+        </section>
+    {% endif %}
+
+    <div class="mt-10 flex flex-col gap-3 text-sm text-cinema-muted sm:flex-row sm:items-center sm:justify-between">
+        <span>Page {{ page }} of {{ total_pages or 1 }}</span>
+        <div class="flex items-center gap-2">
+            {% if page > 1 %}
+                <a class="rounded-full border border-cinema-line px-4 py-2" href="{{ url_for('students.memories_gallery', page=page-1, per_page=per_page, category=category) }}">Prev</a>
+            {% endif %}
+            {% if page < (total_pages or 1) %}
+                <a class="rounded-full border border-cinema-line px-4 py-2" href="{{ url_for('students.memories_gallery', page=page+1, per_page=per_page, category=category) }}">Next</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

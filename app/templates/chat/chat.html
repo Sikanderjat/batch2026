@@ -1,0 +1,842 @@
+{% extends "base.html" %}
+
+{% block title %}Chat | Batch Community{% endblock %}
+
+{% block head %}
+<style>
+    /* ─── Chat Layout ──────────────────────────────────────────── */
+    .chat-container {
+        display: flex;
+        height: calc(100vh - 73px);
+        overflow: hidden;
+    }
+
+    /* ─── Sidebar ──────────────────────────────────────────────── */
+    .chat-sidebar {
+        width: 320px;
+        min-width: 280px;
+        border-right: 1px solid #2a2a2a;
+        background: #161616;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .chat-sidebar-header {
+        padding: 20px 20px 12px;
+        border-bottom: 1px solid #2a2a2a;
+    }
+    .chat-sidebar-header h2 {
+        font-family: "Playfair Display", serif;
+        font-size: 1.4rem;
+        color: #EAEAEA;
+        margin: 0;
+    }
+    .chat-sidebar-header p {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        color: #9ca3af;
+        margin-top: 4px;
+    }
+    .sidebar-section-label {
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+        color: #6b7280;
+        padding: 16px 20px 8px;
+        font-weight: 600;
+    }
+    .sidebar-rooms {
+        flex: 1;
+        overflow-y: auto;
+        padding-bottom: 12px;
+    }
+    .sidebar-rooms::-webkit-scrollbar {
+        width: 4px;
+    }
+    .sidebar-rooms::-webkit-scrollbar-thumb {
+        background: #2a2a2a;
+        border-radius: 2px;
+    }
+    .room-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 20px;
+        cursor: pointer;
+        transition: background 0.2s, border-color 0.2s;
+        border-left: 3px solid transparent;
+    }
+    .room-item:hover {
+        background: rgba(212, 175, 55, 0.05);
+    }
+    .room-item.active {
+        background: rgba(212, 175, 55, 0.08);
+        border-left-color: #D4AF37;
+    }
+    .room-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1px solid #2a2a2a;
+        flex-shrink: 0;
+    }
+    .room-avatar-placeholder {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #D4AF37 0%, #b8941f 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: #121212;
+        flex-shrink: 0;
+    }
+    .room-info {
+        flex: 1;
+        min-width: 0;
+    }
+    .room-name {
+        color: #EAEAEA;
+        font-size: 0.85rem;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .room-preview {
+        color: #6b7280;
+        font-size: 0.7rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+    }
+    .global-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .global-icon svg {
+        width: 20px;
+        height: 20px;
+        color: white;
+    }
+
+    /* ─── Main Chat ────────────────────────────────────────────── */
+    .chat-main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: #121212;
+        min-width: 0;
+    }
+    .chat-header {
+        padding: 16px 24px;
+        border-bottom: 1px solid #2a2a2a;
+        background: rgba(22, 22, 22, 0.95);
+        backdrop-filter: blur(12px);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .chat-header-name {
+        font-family: "Playfair Display", serif;
+        font-size: 1.2rem;
+        color: #EAEAEA;
+    }
+    .chat-header-status {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: #6b7280;
+    }
+    .online-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #34d399;
+        display: inline-block;
+        margin-right: 4px;
+        animation: pulse-dot 2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.4; }
+    }
+
+    /* ─── Messages ─────────────────────────────────────────────── */
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .chat-messages::-webkit-scrollbar {
+        width: 6px;
+    }
+    .chat-messages::-webkit-scrollbar-thumb {
+        background: #2a2a2a;
+        border-radius: 3px;
+    }
+    .msg-bubble {
+        max-width: 65%;
+        padding: 10px 16px;
+        border-radius: 18px;
+        font-size: 0.88rem;
+        line-height: 1.45;
+        position: relative;
+        animation: msg-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        word-wrap: break-word;
+    }
+    @keyframes msg-in {
+        0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .msg-incoming {
+        align-self: flex-start;
+        background: #1e1e1e;
+        border: 1px solid #2a2a2a;
+        color: #EAEAEA;
+        border-bottom-left-radius: 4px;
+    }
+    .msg-outgoing {
+        align-self: flex-end;
+        background: linear-gradient(135deg, #D4AF37 0%, #c4a030 100%);
+        color: #121212;
+        border-bottom-right-radius: 4px;
+    }
+    .msg-sender {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: #D4AF37;
+        margin-bottom: 2px;
+    }
+    .msg-outgoing .msg-sender {
+        color: rgba(18, 18, 18, 0.6);
+    }
+    .msg-timestamp {
+        font-size: 0.6rem;
+        color: #6b7280;
+        margin-top: 4px;
+        text-align: right;
+    }
+    .msg-outgoing .msg-timestamp {
+        color: rgba(18, 18, 18, 0.5);
+    }
+    .msg-deleted {
+        font-style: italic;
+        opacity: 0.5;
+    }
+    .msg-delete-btn {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        background: rgba(239, 68, 68, 0.8);
+        border: none;
+        color: white;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        font-size: 0.6rem;
+        cursor: pointer;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+    }
+    .msg-bubble:hover .msg-delete-btn {
+        display: flex;
+    }
+    .msg-delete-btn:hover {
+        background: rgba(239, 68, 68, 1);
+    }
+
+    /* Date separators */
+    .msg-date-separator {
+        text-align: center;
+        padding: 12px 0;
+    }
+    .msg-date-separator span {
+        background: #1e1e1e;
+        border: 1px solid #2a2a2a;
+        border-radius: 12px;
+        padding: 4px 16px;
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        letter-spacing: 0.15em;
+        color: #6b7280;
+    }
+
+    /* ─── Input ─────────────────────────────────────────────────── */
+    .chat-input-container {
+        padding: 16px 24px;
+        border-top: 1px solid #2a2a2a;
+        background: rgba(22, 22, 22, 0.95);
+        backdrop-filter: blur(12px);
+    }
+    .chat-input-wrapper {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+    }
+    .chat-input {
+        flex: 1;
+        background: #1e1e1e;
+        border: 1px solid #2a2a2a;
+        border-radius: 24px;
+        padding: 12px 20px;
+        color: #EAEAEA;
+        font-size: 0.88rem;
+        outline: none;
+        transition: border-color 0.2s;
+        font-family: "Inter", sans-serif;
+    }
+    .chat-input:focus {
+        border-color: #D4AF37;
+    }
+    .chat-input::placeholder {
+        color: #4b5563;
+    }
+    .chat-send-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #D4AF37 0%, #c4a030 100%);
+        border: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.2s, box-shadow 0.2s;
+        flex-shrink: 0;
+    }
+    .chat-send-btn:hover {
+        transform: scale(1.08);
+        box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+    }
+    .chat-send-btn:active {
+        transform: scale(0.95);
+    }
+    .chat-send-btn svg {
+        width: 20px;
+        height: 20px;
+        color: #121212;
+    }
+
+    /* ─── Empty state ──────────────────────────────────────────── */
+    .chat-empty {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        color: #4b5563;
+    }
+    .chat-empty svg {
+        width: 48px;
+        height: 48px;
+        opacity: 0.3;
+    }
+    .chat-empty p {
+        font-size: 0.85rem;
+    }
+
+    /* ─── Status messages ──────────────────────────────────────── */
+    .status-msg {
+        text-align: center;
+        color: #6b7280;
+        font-size: 0.7rem;
+        padding: 4px 0;
+        font-style: italic;
+    }
+
+    /* ─── Mobile responsive ────────────────────────────────────── */
+    .mobile-sidebar-toggle {
+        display: none;
+        background: none;
+        border: none;
+        color: #EAEAEA;
+        cursor: pointer;
+        padding: 8px;
+    }
+    @media (max-width: 768px) {
+        .chat-sidebar {
+            position: fixed;
+            left: 0;
+            top: 73px;
+            bottom: 0;
+            z-index: 30;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+        }
+        .chat-sidebar.show {
+            transform: translateX(0);
+        }
+        .mobile-sidebar-toggle {
+            display: block;
+        }
+        .msg-bubble {
+            max-width: 85%;
+        }
+        .sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 25;
+            display: none;
+        }
+        .sidebar-overlay.show {
+            display: block;
+        }
+    }
+
+    /* ─── Typing indicator ─────────────────────────────────────── */
+    .typing-indicator {
+        display: none;
+        align-items: center;
+        gap: 4px;
+        padding: 8px 16px;
+        font-size: 0.72rem;
+        color: #6b7280;
+        font-style: italic;
+    }
+    .typing-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #6b7280;
+        animation: typing-bounce 1.4s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typing-bounce {
+        0%, 60%, 100% { transform: translateY(0); }
+        30% { transform: translateY(-6px); }
+    }
+    .unread-badge {
+        background: #D4AF37;
+        color: #121212;
+        font-size: 0.6rem;
+        font-weight: 700;
+        min-width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 0 5px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="chat-container">
+    <!-- Sidebar -->
+    <aside class="chat-sidebar" id="chatSidebar">
+        <div class="chat-sidebar-header">
+            <h2>Messages</h2>
+            <p>Real-time conversations</p>
+        </div>
+
+        <div class="sidebar-rooms">
+            <!-- Global Room -->
+            <div class="sidebar-section-label">Community</div>
+            <div class="room-item active" id="room-global" data-room="global" onclick="switchRoom('global')">
+                <div class="global-icon">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
+                <div class="room-info">
+                    <div class="room-name">Community Chat</div>
+                    <div class="room-preview">Open to everyone</div>
+                </div>
+            </div>
+
+            <!-- Recent DMs -->
+            <div class="sidebar-section-label">Recent DMs</div>
+            <div id="dmList">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- All students (for starting new DMs) -->
+            <div class="sidebar-section-label">All Members</div>
+            <div id="allMembersList">
+                {% for s in students %}
+                <div class="room-item" data-room="dm" data-user-id="{{ s.user_id }}" data-user-name="{{ s.name }}" onclick="switchRoom('dm', {{ s.user_id }}, '{{ s.name }}')">
+                    {% if s.photo %}
+                    <img src="{{ url_for('static', filename='uploads/profile_photos/' ~ s.photo) }}" alt="{{ s.name }}" class="room-avatar" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                    <div class="room-avatar-placeholder" style="display:none;">{{ s.name[0] }}</div>
+                    {% else %}
+                    <div class="room-avatar-placeholder">{{ s.name[0] }}</div>
+                    {% endif %}
+                    <div class="room-info">
+                        <div class="room-name">{{ s.name }}</div>
+                        <div class="room-preview">Start a conversation</div>
+                    </div>
+                    <div class="unread-badge" id="unread-{{ s.user_id }}">0</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <section class="chat-main">
+        <!-- Header -->
+        <div class="chat-header">
+            <button class="mobile-sidebar-toggle" onclick="toggleSidebar()">
+                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
+            </button>
+            <div>
+                <div class="chat-header-name" id="chatHeaderName">Community Chat</div>
+                <div class="chat-header-status"><span class="online-dot"></span><span id="chatHeaderStatus">Live</span></div>
+            </div>
+        </div>
+
+        <!-- Messages -->
+        <div class="chat-messages" id="chatMessages">
+            <div class="chat-empty" id="chatEmpty">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                <p>No messages yet. Start the conversation!</p>
+            </div>
+        </div>
+
+        <!-- Typing indicator -->
+        <div class="typing-indicator" id="typingIndicator">
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+            <span id="typingText">Someone is typing...</span>
+        </div>
+
+        <!-- Input -->
+        <div class="chat-input-container">
+            <div class="chat-input-wrapper">
+                <input type="text" class="chat-input" id="chatInput" placeholder="Type your message..." maxlength="2000" autocomplete="off">
+                <button class="chat-send-btn" id="chatSendBtn" onclick="sendMessage()">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                </button>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+(function() {
+    'use strict';
+
+    // ─── Config ──────────────────────────────────────────────────
+    const CURRENT_USER_ID = {{ current_user.id }};
+    const CURRENT_USER_NAME = {{ current_user.name | tojson }};
+    const IS_ADMIN = {{ 'true' if current_user.role == 'admin' else 'false' }};
+    const DM_TARGET = {{ dm_target.id if dm_target else 'null' }};
+    const DM_TARGET_NAME = {{ dm_target.name | tojson if dm_target else 'null' }};
+
+    // ─── State ───────────────────────────────────────────────────
+    let currentRoom = 'global';
+    let currentRoomType = 'global';
+    let currentDmTargetId = null;
+    let currentDmTargetName = null;
+
+    // ─── Socket ──────────────────────────────────────────────────
+    const socket = io({
+        transports: ['websocket', 'polling'],
+    });
+
+    socket.on('connect', function() {
+        console.log('Connected to chat server');
+        socket.emit('join_personal');
+        // Join initial room
+        if (DM_TARGET) {
+            switchRoom('dm', DM_TARGET, DM_TARGET_NAME);
+        } else {
+            switchRoom('global');
+        }
+        loadRecentDMs();
+    });
+
+    socket.on('disconnect', function() {
+        console.log('Disconnected from chat server');
+    });
+
+    // ─── Receive messages ────────────────────────────────────────
+    socket.on('new_message', function(data) {
+        appendMessage(data);
+        scrollToBottom();
+    });
+
+    socket.on('status', function(data) {
+        appendStatus(data.message);
+    });
+
+    socket.on('message_deleted', function(data) {
+        const el = document.getElementById('msg-' + data.message_id);
+        if (el) {
+            el.classList.add('msg-deleted');
+            const contentEl = el.querySelector('.msg-content');
+            if (contentEl) contentEl.textContent = '🗑 This message was deleted.';
+            const delBtn = el.querySelector('.msg-delete-btn');
+            if (delBtn) delBtn.remove();
+        }
+    });
+
+    socket.on('dm_notification', function(data) {
+        // Show unread badge if not currently in that DM
+        if (currentRoomType !== 'dm' || currentDmTargetId !== data.from_id) {
+            const badge = document.getElementById('unread-' + data.from_id);
+            if (badge) {
+                let count = parseInt(badge.textContent) || 0;
+                badge.textContent = count + 1;
+                badge.style.display = 'flex';
+            }
+            loadRecentDMs();
+        }
+    });
+
+    socket.on('error', function(data) {
+        console.error('Socket error:', data.message);
+    });
+
+    // ─── Room switching ──────────────────────────────────────────
+    window.switchRoom = function(type, targetId, targetName) {
+        // Leave current room
+        if (currentRoom) {
+            socket.emit('leave_room', { room: currentRoom });
+        }
+
+        // Update active state
+        document.querySelectorAll('.room-item').forEach(el => el.classList.remove('active'));
+
+        if (type === 'global') {
+            currentRoom = 'global';
+            currentRoomType = 'global';
+            currentDmTargetId = null;
+            currentDmTargetName = null;
+
+            document.getElementById('room-global').classList.add('active');
+            document.getElementById('chatHeaderName').textContent = 'Community Chat';
+            document.getElementById('chatHeaderStatus').textContent = 'Live';
+
+            socket.emit('join_room', { type: 'global' });
+            loadGlobalHistory();
+
+        } else if (type === 'dm') {
+            currentRoomType = 'dm';
+            currentDmTargetId = targetId;
+            currentDmTargetName = targetName;
+            currentRoom = 'dm_' + Math.min(CURRENT_USER_ID, targetId) + '_' + Math.max(CURRENT_USER_ID, targetId);
+
+            // Highlight the right sidebar item
+            document.querySelectorAll('.room-item[data-user-id="' + targetId + '"]').forEach(e => e.classList.add('active'));
+
+            document.getElementById('chatHeaderName').textContent = targetName;
+            document.getElementById('chatHeaderStatus').textContent = 'Private conversation';
+
+            socket.emit('join_room', { type: 'dm', target_id: targetId });
+            loadDmHistory(targetId);
+
+            // Clear unread
+            const badge = document.getElementById('unread-' + targetId);
+            if (badge) {
+                badge.textContent = '0';
+                badge.style.display = 'none';
+            }
+        }
+
+        // Close mobile sidebar
+        document.getElementById('chatSidebar').classList.remove('show');
+        document.getElementById('sidebarOverlay').classList.remove('show');
+    };
+
+    // ─── Send message ────────────────────────────────────────────
+    window.sendMessage = function() {
+        const input = document.getElementById('chatInput');
+        const content = input.value.trim();
+        if (!content) return;
+
+        if (currentRoomType === 'global') {
+            socket.emit('send_message', {
+                type: 'global',
+                content: content,
+            });
+        } else if (currentRoomType === 'dm') {
+            socket.emit('send_message', {
+                type: 'dm',
+                target_id: currentDmTargetId,
+                content: content,
+            });
+        }
+
+        input.value = '';
+        input.focus();
+    };
+
+    // Enter key to send
+    document.getElementById('chatInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    // ─── Load history ────────────────────────────────────────────
+    function loadGlobalHistory() {
+        clearMessages();
+        fetch('/chat/api/history/global?per_page=100')
+            .then(r => r.json())
+            .then(data => {
+                clearMessages();
+                data.messages.forEach(m => appendMessage(m, false));
+                scrollToBottom();
+            });
+    }
+
+    function loadDmHistory(userId) {
+        clearMessages();
+        fetch('/chat/api/history/dm/' + userId + '?per_page=100')
+            .then(r => r.json())
+            .then(data => {
+                clearMessages();
+                data.messages.forEach(m => appendMessage(m, false));
+                scrollToBottom();
+            });
+    }
+
+    function loadRecentDMs() {
+        fetch('/chat/api/recent-dms')
+            .then(r => r.json())
+            .then(data => {
+                const list = document.getElementById('dmList');
+                list.innerHTML = '';
+                data.users.forEach(u => {
+                    const initial = u.name ? u.name[0].toUpperCase() : '?';
+                    const photoHtml = u.photo
+                        ? `<img src="/static/uploads/profile_photos/${u.photo}" alt="${u.name}" class="room-avatar" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                           <div class="room-avatar-placeholder" style="display:none;">${initial}</div>`
+                        : `<div class="room-avatar-placeholder">${initial}</div>`;
+
+                    const isActive = currentRoomType === 'dm' && currentDmTargetId === u.id;
+                    const item = document.createElement('div');
+                    item.className = 'room-item' + (isActive ? ' active' : '');
+                    item.dataset.room = 'dm';
+                    item.dataset.userId = u.id;
+                    item.dataset.userName = u.name;
+                    item.onclick = function() { switchRoom('dm', u.id, u.name); };
+                    item.innerHTML = `
+                        ${photoHtml}
+                        <div class="room-info">
+                            <div class="room-name">${u.name}</div>
+                            <div class="room-preview">${u.last_message || 'No messages yet'}</div>
+                        </div>
+                        <div class="unread-badge" id="unread-dm-${u.id}" style="display:none;">0</div>
+                    `;
+                    list.appendChild(item);
+                });
+            });
+    }
+
+    // ─── Message rendering ───────────────────────────────────────
+    function appendMessage(msg, animate) {
+        if (animate === undefined) animate = true;
+        const container = document.getElementById('chatMessages');
+        const empty = document.getElementById('chatEmpty');
+        if (empty) empty.style.display = 'none';
+
+        const isMine = msg.sender_id === CURRENT_USER_ID;
+        const bubble = document.createElement('div');
+        bubble.id = 'msg-' + msg.id;
+        bubble.className = 'msg-bubble ' + (isMine ? 'msg-outgoing' : 'msg-incoming');
+        if (!animate) bubble.style.animation = 'none';
+
+        if (msg.is_deleted) {
+            bubble.classList.add('msg-deleted');
+            bubble.innerHTML = `
+                <div class="msg-sender">${msg.sender_name}</div>
+                <div class="msg-content">🗑 This message was deleted.</div>
+                <div class="msg-timestamp">${formatTime(msg.timestamp)}</div>
+            `;
+        } else {
+            let deleteBtn = '';
+            if (IS_ADMIN) {
+                deleteBtn = `<button class="msg-delete-btn" onclick="deleteMessage(${msg.id})" title="Delete">🗑</button>`;
+            }
+
+            bubble.innerHTML = `
+                ${deleteBtn}
+                <div class="msg-sender">${msg.sender_name}</div>
+                <div class="msg-content">${msg.content}</div>
+                <div class="msg-timestamp">${formatTime(msg.timestamp)}</div>
+            `;
+        }
+
+        container.appendChild(bubble);
+    }
+
+    function appendStatus(text) {
+        const container = document.getElementById('chatMessages');
+        const el = document.createElement('div');
+        el.className = 'status-msg';
+        el.textContent = text;
+        container.appendChild(el);
+    }
+
+    function clearMessages() {
+        const container = document.getElementById('chatMessages');
+        container.innerHTML = '';
+    }
+
+    function scrollToBottom() {
+        const container = document.getElementById('chatMessages');
+        requestAnimationFrame(() => {
+            container.scrollTop = container.scrollHeight;
+        });
+    }
+
+    function formatTime(isoStr) {
+        if (!isoStr) return '';
+        const d = new Date(isoStr);
+        const now = new Date();
+        const isToday = d.toDateString() === now.toDateString();
+        const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (isToday) return time;
+        return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + time;
+    }
+
+    // ─── Admin: delete message ───────────────────────────────────
+    window.deleteMessage = function(messageId) {
+        if (!IS_ADMIN) return;
+        if (!confirm('Delete this message? This action cannot be undone.')) return;
+        socket.emit('delete_message', { message_id: messageId });
+    };
+
+    // ─── Mobile sidebar ──────────────────────────────────────────
+    window.toggleSidebar = function() {
+        const sidebar = document.getElementById('chatSidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        sidebar.classList.toggle('show');
+        overlay.classList.toggle('show');
+    };
+    document.getElementById('sidebarOverlay').addEventListener('click', function() {
+        document.getElementById('chatSidebar').classList.remove('show');
+        this.classList.remove('show');
+    });
+
+})();
+</script>
+{% endblock %}

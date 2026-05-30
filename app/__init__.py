@@ -1,0 +1,164 @@
+import logging
+from pathlib import Path
+
+from dotenv import load_dotenv
+from flask import Flask, request
+from flask import render_template
+from flask import redirect
+from flask import url_for
+from flask_login import current_user
+
+from app.extensions import bcrypt
+from app.extensions import csrf
+from app.extensions import limiter
+from app.extensions import login_manager
+from app.extensions import moment
+from app.extensions import socketio
+from config import get_config_class
+from database.db import db
+
+
+def create_app(config_object=None) -> Flask:
+	load_dotenv()
+
+	app = Flask(__name__, instance_relative_config=True)
+	app.config.from_object(config_object or get_config_class())
+	app.config.setdefault("SQLALCHEMY_TRACK_MODIFICATIONS", False)
+	app.config.setdefault("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)
+
+	Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+	configure_logging(app)
+
+	db.init_app(app)
+	bcrypt.init_app(app)
+	csrf.init_app(app)
+	login_manager.init_app(app)
+	limiter.init_app(app)
+	moment.init_app(app)
+	socketio.init_app(app)
+
+	login_manager.login_view = "auth.login"
+	login_manager.login_message_category = "warning"
+
+	@login_manager.user_loader
+	def load_user(user_id):
+		from app.models.user import User
+
+		return User.query.get(int(user_id))
+
+	register_blueprints(app)
+	register_root_routes(app)
+	register_template_context(app)
+	register_security_hooks(app)
+	register_error_handlers(app)
+	configure_cache_headers(app)
+
+	return app
+
+
+def register_root_routes(app: Flask) -> None:
+	@app.get("/")
+	def index():
+		if current_user.is_authenticated:
+			return redirect(url_for("students.home"))
+		return redirect(url_for("auth.login"))
+
+
+def register_blueprints(app: Flask) -> None:
+	from app.blueprints.admin import bp as admin_bp
+	from app.blueprints.auth import bp as auth_bp
+	from app.blueprints.chat import bp as chat_bp
+	from app.blueprints.profiles import bp as profiles_bp
+	from app.blueprints.students import bp as students_bp
+
+	app.register_blueprint(auth_bp)
+	app.register_blueprint(students_bp)
+	app.register_blueprint(profiles_bp)
+	app.register_blueprint(admin_bp)
+	app.register_blueprint(chat_bp)
+
+	# Import chat socket events so handlers are registered with socketio
+	import app.chat_events  # noqa: F401
+
+
+def register_template_context(app: Flask) -> None:
+	@app.context_processor
+	def inject_security_context():
+		return {
+			"csrf_enabled": app.config.get("WTF_CSRF_ENABLED", True),
+			"current_user": current_user,
+		}
+
+
+def register_security_hooks(app: Flask) -> None:
+	@app.before_request
+	def enforce_first_login_password_change():
+		if not current_user.is_authenticated:
+			return None
+
+		if not getattr(current_user, "must_change_password", False):
+			return None
+
+		if request.endpoint is None:
+			return None
+
+		if request.endpoint == "static":
+			return None
+
+		allowed_paths = {
+			url_for("auth.change_password"),
+			url_for("auth.logout"),
+			url_for("auth.login"),
+		}
+
+		normalized_path = request.path.rstrip("/") or "/"
+		normalized_allowed = {path.rstrip("/") or "/" for path in allowed_paths}
+
+		if normalized_path not in normalized_allowed:
+			return redirect(url_for("auth.change_password"))
+
+		return None
+
+
+def configure_cache_headers(app: Flask) -> None:
+	@app.after_request
+	def add_cache_headers(response):
+		static_prefix = f"{app.static_url_path}/"
+		if request.path.startswith(static_prefix):
+			response.headers["Cache-Control"] = "public, max-age=3600"
+		else:
+			response.headers.setdefault("Cache-Control", "no-store")
+		return response
+
+
+def register_error_handlers(app: Flask) -> None:
+	@app.errorhandler(403)
+	def forbidden(_error):
+		return render_template("403.html"), 403
+
+	@app.errorhandler(404)
+	def not_found(_error):
+		return render_template("404.html"), 404
+
+	@app.errorhandler(500)
+	def internal_error(_error):
+		db.session.rollback()
+		return render_template("500.html"), 500
+
+
+def configure_logging(app: Flask) -> None:
+	if app.logger.handlers:
+		return
+
+	log_level_name = app.config.get("LOG_LEVEL", "INFO")
+	log_level = getattr(logging, str(log_level_name).upper(), logging.INFO)
+	app.logger.setLevel(log_level)
+
+	formatter = logging.Formatter(
+		"%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+	)
+	handler = logging.StreamHandler()
+	handler.setLevel(log_level)
+	handler.setFormatter(formatter)
+	app.logger.addHandler(handler)
+	app.logger.propagate = False

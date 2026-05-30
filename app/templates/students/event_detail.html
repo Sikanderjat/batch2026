@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Event Details | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-5xl px-6 py-16 md:px-10">
+    <article class="rounded-2xl border border-cinema-line bg-cinema-panel/80 p-7">
+        <p class="font-display text-lg italic text-cinema-gold">Archived Memory</p>
+        <h1 class="mt-2 font-display text-5xl text-cinema-text">{{ event.title }}</h1>
+        <p class="mt-4 text-sm text-cinema-muted">{{ moment(event.date).format('LLLL') }} {% if event.location %}| {{ event.location }}{% endif %}</p>
+        <p class="mt-7 max-w-3xl leading-relaxed text-cinema-muted">{{ event.description or 'No description added for this archive entry.' }}</p>
+
+        {% if images.get('files') %}
+            <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {% for image_name in images.get('files', []) %}
+                    <img src="{{ url_for('static', filename='uploads/events/' ~ image_name) }}" alt="Event image" class="h-56 w-full rounded-xl border border-cinema-line object-cover">
+                {% endfor %}
+            </div>
+        {% endif %}
+    </article>
+</section>
+{% endblock %}

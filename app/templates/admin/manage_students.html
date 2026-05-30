@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Students | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-6xl px-6 py-14 md:px-10">
+	<div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+		<div>
+			<p class="font-display text-lg italic text-cinema-gold">Admin Panel</p>
+			<h1 class="mt-1 font-display text-5xl text-cinema-text">Manage Students</h1>
+		</div>
+		<a href="{{ url_for('admin.create_student') }}" class="rounded-full border border-cinema-gold bg-cinema-gold px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-cinema-bg">Add Student</a>
+	</div>
+
+	<div class="overflow-x-auto rounded-2xl border border-cinema-line bg-cinema-panel/80">
+		<table class="min-w-full text-sm text-cinema-text">
+			<thead class="text-left text-xs uppercase tracking-[0.18em] text-cinema-muted">
+				<tr>
+					<th class="px-4 py-4">ID</th>
+					<th class="px-4 py-4">Name</th>
+					<th class="px-4 py-4">Email</th>
+					<th class="px-4 py-4">Deleted</th>
+					<th class="px-4 py-4">Actions</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for student in students %}
+					<tr class="border-t border-cinema-line/70">
+						<td class="px-4 py-4">{{ student.id }}</td>
+						<td class="px-4 py-4">{{ student.name }}</td>
+						<td class="px-4 py-4 text-cinema-muted">{{ student.user.email if student.user else 'N/A' }}</td>
+						<td class="px-4 py-4">{{ 'Yes' if student.is_deleted else 'No' }}</td>
+						<td class="px-4 py-4">
+							<div class="flex flex-wrap gap-2">
+								<a href="{{ url_for('admin.edit_student', student_id=student.id) }}" class="rounded-full border border-cinema-line px-3 py-1 text-xs uppercase tracking-[0.14em]">Edit</a>
+								<form method="post" action="{{ url_for('admin.delete_student', student_id=student.id) }}">
+									<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+									<button type="submit" class="rounded-full border border-cinema-line px-3 py-1 text-xs uppercase tracking-[0.14em] text-cinema-muted">Soft Delete</button>
+								</form>
+							</div>
+						</td>
+					</tr>
+				{% else %}
+					<tr class="border-t border-cinema-line/70">
+						<td colspan="5" class="px-4 py-8 text-center text-sm text-cinema-muted italic">No students found.</td>
+					</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endblock %}

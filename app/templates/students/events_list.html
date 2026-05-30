@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Events | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-6xl px-6 py-16 md:px-10">
+    <header class="mb-10">
+        <h1 class="font-display text-5xl text-cinema-text sm:text-6xl">The Archive</h1>
+        <p class="mt-4 max-w-2xl text-cinema-muted">Milestones that shaped our years, preserved in sequence.</p>
+    </header>
+
+    {% if events %}
+        <div class="space-y-5">
+            {% for event in events %}
+                <article class="rounded-2xl border border-cinema-line bg-cinema-panel/80 p-6">
+                    <p class="text-xs uppercase tracking-[0.18em] text-cinema-gold">{{ moment(event.date).format('ll') }}</p>
+                    <h2 class="mt-2 font-display text-3xl text-cinema-text">{{ event.title }}</h2>
+                    <p class="mt-2 text-sm text-cinema-muted">{{ moment(event.date).format('LT') }} {% if event.location %} | {{ event.location }}{% endif %}</p>
+                    <a href="{{ url_for('students.event_detail', event_id=event.id) }}" class="mt-4 inline-block rounded-full border border-cinema-line px-4 py-2 text-xs uppercase tracking-[0.16em] text-cinema-text hover:border-cinema-gold hover:text-cinema-gold">View Story</a>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <section class="rounded-2xl border border-dashed border-cinema-line bg-cinema-panel/70 p-14 text-center text-cinema-muted">
+            No events published yet.
+        </section>
+    {% endif %}
+
+    <div class="mt-10 flex flex-col gap-3 text-sm text-cinema-muted sm:flex-row sm:items-center sm:justify-between">
+        <span>Page {{ page }} of {{ total_pages or 1 }}</span>
+        <div class="flex items-center gap-2">
+            {% if page > 1 %}
+                <a class="rounded-full border border-cinema-line px-4 py-2" href="{{ url_for('students.events_list', page=page-1, per_page=per_page) }}">Prev</a>
+            {% endif %}
+            {% if page < (total_pages or 1) %}
+                <a class="rounded-full border border-cinema-line px-4 py-2" href="{{ url_for('students.events_list', page=page+1, per_page=per_page) }}">Next</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

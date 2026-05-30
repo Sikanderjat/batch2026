@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Review Profile Updates | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-5xl px-6 py-14 md:px-10">
+	<header class="mb-8">
+		<p class="font-display text-lg italic text-cinema-gold">Moderation Queue</p>
+		<h1 class="mt-2 font-display text-5xl text-cinema-text">Pending Profile Updates</h1>
+	</header>
+
+	{% if pending_requests %}
+		<div class="space-y-5">
+			{% for req in pending_requests %}
+				<article class="rounded-2xl border border-cinema-line bg-cinema-panel/80 p-5">
+					<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+						<h2 class="font-display text-2xl text-cinema-text">Request #{{ req.id }}</h2>
+						<span class="text-xs uppercase tracking-[0.15em] text-cinema-muted">{{ moment(req.requested_at).fromNow() }}</span>
+					</div>
+
+					<p class="mb-3 text-xs uppercase tracking-[0.16em] text-cinema-muted">Student ID {{ req.student_id }}</p>
+					<pre class="overflow-x-auto rounded-xl border border-cinema-line/70 bg-black/20 p-3 text-xs text-cinema-muted">{{ req.updated_data }}</pre>
+
+					<div class="mt-4 flex flex-wrap gap-2 text-xs uppercase tracking-[0.14em]">
+						<form method="post" action="{{ url_for('admin.process_profile_edit_request', request_id=req.id, decision='approve') }}">
+							<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+							<button type="submit" class="rounded-full border border-cinema-gold bg-cinema-gold px-4 py-2 text-cinema-bg">Approve</button>
+						</form>
+
+						<form method="post" action="{{ url_for('admin.process_profile_edit_request', request_id=req.id, decision='reject') }}">
+							<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+							<button type="submit" class="rounded-full border border-cinema-line px-4 py-2 text-cinema-muted">Reject</button>
+						</form>
+					</div>
+				</article>
+			{% endfor %}
+		</div>
+	{% else %}
+		<section class="rounded-2xl border border-dashed border-cinema-line bg-cinema-panel/70 p-14 text-center text-cinema-muted">
+			No pending requests.
+		</section>
+	{% endif %}
+</section>
+{% endblock %}

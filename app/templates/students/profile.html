@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Student Profile | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-5xl px-6 py-14 md:px-10">
+    <header class="mb-8">
+        <p class="font-display text-lg italic text-cinema-gold">Yearbook Portrait</p>
+        <h1 class="mt-2 font-display text-5xl text-cinema-text">{{ student.name }}</h1>
+        <p class="mt-3 text-cinema-muted">{{ student.company or 'Batch 2022-26' }} {% if student.location %} | {{ student.location }}{% endif %}</p>
+    </header>
+
+    <article class="rounded-2xl border border-cinema-line bg-cinema-panel/80 p-6">
+        <div class="mx-auto max-w-md">
+            {% if student.photo %}
+                <div class="group relative overflow-hidden rounded-2xl border border-cinema-line bg-zinc-900/60 p-2 shadow-2xl transition duration-500 hover:border-cinema-gold/60 hover:shadow-cinema-gold/20">
+                    <div class="relative overflow-hidden rounded-xl bg-black/40">
+                        <img src="{{ url_for('static', filename='uploads/profile_photos/' ~ student.photo) }}" alt="Profile photo"
+                            class="w-full object-contain transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                            style="max-height: 450px;"
+                            onerror="handleFallback(this, 'profile-fallback')">
+                        <div class="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/5 rounded-xl"></div>
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent"></div>
+                    </div>
+                </div>
+                <div id="profile-fallback" style="display: none;" class="h-96 w-full items-center justify-center rounded-2xl border border-cinema-line bg-gradient-to-br from-zinc-800 to-zinc-900 p-6 text-center shadow-inner">
+                    <span class="block font-display text-8xl text-cinema-gold drop-shadow-lg">{{ student.name[:1] }}</span>
+                </div>
+            {% else %}
+                <div class="flex h-96 w-full items-center justify-center rounded-2xl border border-cinema-line bg-gradient-to-br from-zinc-800 to-zinc-900 p-6 text-center shadow-inner transition duration-500 hover:border-cinema-gold hover:shadow-cinema-gold/20">
+                    <span class="block font-display text-8xl text-cinema-gold drop-shadow-lg">{{ student.name[:1] }}</span>
+                </div>
+            {% endif %}
+            <p class="mt-6 hidden text-center font-hand text-[1.4rem] tracking-wide text-cinema-gold/60 md:block opacity-80">a portrait from our shared chapter</p>
+            <script>
+                function handleFallback(img, fallbackId) {
+                    img.onerror = null;
+                    img.style.display = 'none';
+                    var fallback = document.getElementById(fallbackId);
+                    if (fallback) {
+                        fallback.style.display = 'flex';
+                    }
+                }
+            </script>
+        </div>
+
+        <div class="mt-8 space-y-6">
+            <section>
+                <h2 class="font-display text-3xl text-cinema-text">About</h2>
+                <p class="mt-3 leading-relaxed text-cinema-muted">{{ student.bio or 'No bio available yet.' }}</p>
+            </section>
+
+            {% if student.status %}
+            <section>
+                <h3 class="font-display text-2xl text-cinema-text">Status</h3>
+                <p class="mt-2 text-cinema-muted">{{ student.status }}</p>
+            </section>
+            {% endif %}
+
+            <section>
+                <h3 class="font-display text-2xl text-cinema-text">Highlights</h3>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    {% for skill_name, skill_value in skills.items() %}
+                        <span class="rounded-full border border-cinema-line px-3 py-1 text-xs tracking-[0.1em] text-cinema-muted">{{ skill_name }} - {{ skill_value }}</span>
+                    {% else %}
+                        <span class="text-sm text-cinema-muted">No skills added yet.</span>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="flex flex-wrap gap-2 text-sm">
+                {% if student.linkedin %}<a href="{{ student.linkedin }}" target="_blank" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">LinkedIn</a>{% endif %}
+                {% if student.github %}<a href="{{ student.github }}" target="_blank" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">GitHub</a>{% endif %}
+                {% if student.instagram %}<a href="{{ student.instagram }}" target="_blank" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">Instagram</a>{% endif %}
+                {% if student.portfolio %}<a href="{{ student.portfolio }}" target="_blank" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">Portfolio</a>{% endif %}
+            </section>
+
+            <div class="flex flex-wrap items-center gap-3">
+                {# Edit button: visible to profile owner AND admins #}
+                {% if current_user.id == student.user_id %}
+                    <a href="{{ url_for('students.edit_own_profile', username=student.username) }}" class="inline-flex items-center gap-2 rounded-full border border-cinema-gold bg-cinema-gold px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-cinema-bg transition hover:shadow-lg hover:shadow-cinema-gold/20">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        Edit Profile
+                    </a>
+                {% endif %}
+
+                {# Admin edit button: visible on ANY student's profile #}
+                {% if current_user.role == 'admin' and current_user.id != student.user_id %}
+                    <a href="{{ url_for('admin.edit_student', student_id=student.id) }}" class="inline-flex items-center gap-2 rounded-full border border-cinema-gold bg-cinema-gold px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-cinema-bg transition hover:shadow-lg hover:shadow-cinema-gold/20">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        Admin Edit
+                    </a>
+                {% endif %}
+
+                {# Message button: visible when viewing another student's profile #}
+                {% if current_user.id != student.user_id %}
+                    <a href="{{ url_for('chat.chat_dm', user_id=student.user_id) }}" id="btn-message-{{ student.user_id }}" class="inline-flex items-center gap-2 rounded-full border border-cinema-line px-6 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-cinema-muted transition hover:border-cinema-gold hover:text-cinema-gold">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                        Message
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </article>
+</section>
+{% endblock %}

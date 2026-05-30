@@ -1,0 +1,24 @@
+import os
+
+from flask_bcrypt import Bcrypt
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from flask_login import LoginManager
+from flask_moment import Moment
+from flask_socketio import SocketIO
+from flask_wtf.csrf import CSRFProtect
+
+from database.db import db
+
+
+bcrypt = Bcrypt()
+csrf = CSRFProtect()
+login_manager = LoginManager()
+limiter = Limiter(key_func=get_remote_address, default_limits=[])
+moment = Moment()
+
+# CORS origins for SocketIO — read from env var (comma-separated).
+# Empty/missing = no cross-origin allowed (safest default).
+_raw_cors = os.getenv("SOCKETIO_CORS_ORIGINS", "")
+_cors_origins = [o.strip() for o in _raw_cors.split(",") if o.strip()] or []
+socketio = SocketIO(cors_allowed_origins=_cors_origins or None, manage_session=False)

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-6xl px-6 py-14 md:px-10">
+	<header class="mb-10">
+		<p class="font-display text-lg italic text-cinema-gold">Control Room</p>
+		<h1 class="mt-2 font-display text-5xl text-cinema-text">Admin Dashboard</h1>
+	</header>
+
+	<div class="grid gap-5 md:grid-cols-2">
+		<section class="rounded-2xl border border-cinema-line bg-cinema-panel/80 p-6">
+			<p class="text-xs uppercase tracking-[0.18em] text-cinema-muted">Total Active Students</p>
+			<p class="mt-3 font-display text-6xl text-cinema-text">{{ total_active_students }}</p>
+		</section>
+	</div>
+
+	<div class="mt-8 flex flex-wrap gap-3 text-xs uppercase tracking-[0.16em]">
+		<a href="{{ url_for('admin.manage_students') }}" class="rounded-full border border-cinema-gold bg-cinema-gold px-5 py-2 text-cinema-bg">Manage Students</a>
+		<a href="{{ url_for('admin.manage_events') }}" class="rounded-full border border-cinema-line px-5 py-2 text-cinema-text">Manage Events</a>
+		<a href="{{ url_for('admin.manage_memories') }}" class="rounded-full border border-cinema-line px-5 py-2 text-cinema-text">Manage Memories</a>
+		<a href="{{ url_for('admin.chat_monitoring') }}" class="rounded-full border border-cinema-line px-5 py-2 text-cinema-text">Chat Monitoring</a>
+	</div>
+</section>
+{% endblock %}

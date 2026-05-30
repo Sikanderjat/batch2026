@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="csrf-token" content="{{ csrf_token() }}">
+	<title>{% block title %}Batch Community{% endblock %}</title>
+
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;700&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+
+	<script src="https://cdn.tailwindcss.com"></script>
+	<script>
+		tailwind.config = {
+			theme: {
+				extend: {
+					colors: {
+						cinema: {
+							bg: "#121212",
+							panel: "#191919",
+							line: "#2a2a2a",
+							text: "#EAEAEA",
+							muted: "#9ca3af",
+							gold: "#D4AF37"
+						}
+					},
+					fontFamily: {
+						display: ["Playfair Display", "serif"],
+						sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+						hand: ["Caveat", "cursive"]
+					}
+				}
+			}
+		};
+	</script>
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
+	<style>
+		.film-grain::before {
+			content: "";
+			position: fixed;
+			inset: 0;
+			pointer-events: none;
+			z-index: 1;
+			opacity: 0.15;
+			background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
+		}
+	</style>
+	{% block head %}{% endblock %}
+</head>
+<body class="film-grain min-h-screen bg-cinema-bg text-cinema-text font-sans">
+	<header class="sticky top-0 z-40 border-b border-cinema-line/70 bg-cinema-bg/70 backdrop-blur-md">
+		<nav class="mx-auto flex max-w-[1400px] items-center justify-between gap-8 px-6 py-4 md:px-12">
+			<!-- Logo -->
+			<a href="{{ url_for('students.home') if current_user.is_authenticated else url_for('auth.login') }}" class="font-display text-xl sm:text-2xl tracking-wide text-cinema-text">
+				Batch Community
+			</a>
+
+			<!-- Mobile Menu Button -->
+			<button id="mobile-menu-btn" class="text-cinema-text lg:hidden p-2 focus:outline-none focus:ring-2 focus:ring-cinema-gold rounded transition hover:text-cinema-gold">
+				<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path>
+				</svg>
+			</button>
+
+			<!-- Desktop Links -->
+			<div class="hidden lg:flex flex-1 items-center justify-end gap-8 xl:gap-12 text-[0.8rem] font-semibold uppercase tracking-[0.2em] text-cinema-muted">
+				{% if current_user.is_authenticated %}
+					<a href="{{ url_for('students.directory') }}" class="transition {{ 'text-cinema-gold' if request.endpoint in ['students.directory', 'students.profile_detail'] else 'hover:text-cinema-text' }}">Yearbook</a>
+					<a href="{{ url_for('students.memories_gallery') }}" class="transition {{ 'text-cinema-gold' if request.endpoint == 'students.memories_gallery' else 'hover:text-cinema-text' }}">Media Vault</a>
+					<a href="{{ url_for('students.wall') }}" class="transition {{ 'text-cinema-gold' if request.endpoint == 'students.wall' else 'hover:text-cinema-text' }}">The Wall</a>
+					<a href="{{ url_for('chat.chat_index') }}" class="transition {{ 'text-cinema-gold' if request.endpoint and request.endpoint.startswith('chat.') else 'hover:text-cinema-text' }}">Chat</a>
+					<a href="{{ url_for('students.events_list') }}" class="transition {{ 'text-cinema-gold' if request.endpoint in ['students.events_list', 'students.event_detail'] else 'hover:text-cinema-text' }}">Archive</a>
+					{% if current_user.role == 'admin' %}
+						<a href="{{ url_for('admin.dashboard') }}" class="transition {{ 'text-cinema-gold' if request.endpoint and request.endpoint.startswith('admin.') else 'hover:text-cinema-text' }}">Admin</a>
+					{% endif %}
+				{% endif %}
+			</div>
+
+			<!-- Desktop Auth Button -->
+			<div class="hidden lg:block shrink-0 text-right">
+				{% if current_user.is_authenticated %}
+					<form method="post" action="{{ url_for('auth.logout') }}">
+						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+						<button type="submit" class="rounded-full border border-cinema-gold px-6 py-2.5 text-xs font-bold uppercase tracking-[0.15em] text-cinema-gold transition hover:bg-cinema-gold hover:text-cinema-bg">
+							Logout
+						</button>
+					</form>
+				{% else %}
+					<a href="{{ url_for('auth.login') }}" class="rounded-full border border-cinema-gold px-6 py-2.5 text-xs font-bold uppercase tracking-[0.15em] text-cinema-gold transition hover:bg-cinema-gold hover:text-cinema-bg">
+						Login
+					</a>
+				{% endif %}
+			</div>
+		</nav>
+
+		<!-- Mobile Menu Dropdown -->
+		<div id="mobile-menu" class="hidden lg:hidden border-t border-cinema-line/70 bg-cinema-bg px-6 py-6 flex-col gap-6 text-[0.8rem] font-bold uppercase tracking-[0.2em] text-center shadow-2xl">
+			{% if current_user.is_authenticated %}
+				<a href="{{ url_for('students.directory') }}" class="block py-2 transition {{ 'text-cinema-gold' if request.endpoint in ['students.directory', 'students.profile_detail'] else 'text-cinema-muted hover:text-cinema-text' }}">Yearbook</a>
+				<a href="{{ url_for('students.memories_gallery') }}" class="block py-2 transition {{ 'text-cinema-gold' if request.endpoint == 'students.memories_gallery' else 'text-cinema-muted hover:text-cinema-text' }}">Media Vault</a>
+				<a href="{{ url_for('students.wall') }}" class="block py-2 transition {{ 'text-cinema-gold' if request.endpoint == 'students.wall' else 'text-cinema-muted hover:text-cinema-text' }}">The Wall</a>
+				<a href="{{ url_for('chat.chat_index') }}" class="block py-2 transition {{ 'text-cinema-gold' if request.endpoint and request.endpoint.startswith('chat.') else 'text-cinema-muted hover:text-cinema-text' }}">Chat</a>
+				<a href="{{ url_for('students.events_list') }}" class="block py-2 transition {{ 'text-cinema-gold' if request.endpoint in ['students.events_list', 'students.event_detail'] else 'text-cinema-muted hover:text-cinema-text' }}">Archive</a>
+				{% if current_user.role == 'admin' %}
+					<a href="{{ url_for('admin.dashboard') }}" class="block py-2 transition {{ 'text-cinema-gold' if request.endpoint and request.endpoint.startswith('admin.') else 'text-cinema-muted hover:text-cinema-text' }}">Admin</a>
+				{% endif %}
+				<div class="mt-6 flex justify-center">
+					<form method="post" action="{{ url_for('auth.logout') }}" class="w-full sm:w-1/2">
+						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+						<button type="submit" class="w-full rounded-full border border-cinema-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.15em] text-cinema-gold transition hover:bg-cinema-gold hover:text-cinema-bg">
+							Logout
+						</button>
+					</form>
+				</div>
+			{% else %}
+				<div class="mt-6 flex justify-center">
+					<a href="{{ url_for('auth.login') }}" class="w-full sm:w-1/2 block rounded-full border border-cinema-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.15em] text-cinema-gold transition hover:bg-cinema-gold hover:text-cinema-bg">
+						Login
+					</a>
+				</div>
+			{% endif %}
+		</div>
+	</header>
+
+	{% include "components/flash_messages.html" %}
+
+	<main class="relative z-10">
+		{% block content %}{% endblock %}
+	</main>
+
+	{{ moment.include_moment() }}
+	<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+	<script>
+		document.addEventListener('DOMContentLoaded', () => {
+			const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+			const mobileMenu = document.getElementById('mobile-menu');
+
+			if (mobileMenuBtn && mobileMenu) {
+				mobileMenuBtn.addEventListener('click', () => {
+					if (mobileMenu.classList.contains('hidden')) {
+						mobileMenu.classList.remove('hidden');
+						mobileMenu.classList.add('flex');
+					} else {
+						mobileMenu.classList.remove('flex');
+						mobileMenu.classList.add('hidden');
+					}
+				});
+			}
+		});
+	</script>
+	{% block scripts %}{% endblock %}
+</body>
+</html>

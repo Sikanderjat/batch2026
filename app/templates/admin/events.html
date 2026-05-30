@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Events | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-5xl px-6 py-14 md:px-10">
+    <header class="mb-8">
+        <p class="font-display text-lg italic text-cinema-gold">Archive Editor</p>
+        <h1 class="mt-2 font-display text-5xl text-cinema-text">Events</h1>
+    </header>
+
+    <form method="post" enctype="multipart/form-data" class="mb-8 space-y-4 rounded-2xl border border-cinema-line bg-cinema-panel/80 p-6">
+        {{ form.csrf_token }}
+        {{ form.hidden_tag() }}
+        {{ form.title(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text', placeholder='Title') }}
+        {{ form.description(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text', rows='3', placeholder='Description') }}
+        {{ form.date(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text') }}
+        {{ form.location(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text', placeholder='Location') }}
+        {{ form.images(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 font-mono text-sm text-cinema-text', rows='4', placeholder='Images JSON object') }}
+        {{ form.event_image(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text') }}
+        {{ form.submit(class_='rounded-full border border-cinema-gold bg-cinema-gold px-6 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-cinema-bg') }}
+    </form>
+
+    <div class="space-y-4">
+        {% for event in events %}
+            <article class="rounded-2xl border border-cinema-line bg-cinema-panel/80 p-5">
+                <h2 class="font-display text-3xl text-cinema-text">{{ event.title }}</h2>
+                <p class="mt-2 text-sm text-cinema-muted">{{ moment(event.date).format('lll') }} {% if event.location %}| {{ event.location }}{% endif %}</p>
+                <div class="mt-3 flex gap-2">
+                    <a href="{{ url_for('admin.edit_event', event_id=event.id) }}" class="rounded-full border border-cinema-line px-3 py-1 text-xs uppercase tracking-[0.14em] text-cinema-text">Edit</a>
+                    <form method="post" action="{{ url_for('admin.delete_event', event_id=event.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="rounded-full border border-cinema-line px-3 py-1 text-xs uppercase tracking-[0.14em] text-cinema-muted">Delete</button>
+                    </form>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Memories | Batch Community{% endblock %}
+
+{% block content %}
+<section class="mx-auto w-full max-w-5xl px-6 py-14 md:px-10">
+    <header class="mb-8">
+        <p class="font-display text-lg italic text-cinema-gold">Vault Editor</p>
+        <h1 class="mt-2 font-display text-5xl text-cinema-text">Memories</h1>
+    </header>
+
+    <form method="post" enctype="multipart/form-data" class="mb-8 space-y-4 rounded-2xl border border-cinema-line bg-cinema-panel/80 p-6">
+        {{ form.csrf_token }}
+        {{ form.hidden_tag() }}
+        {{ form.image(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text') }}
+        {{ form.category(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text', placeholder='Category') }}
+        {{ form.caption(class_='w-full rounded-xl border border-cinema-line bg-transparent px-4 py-3 text-cinema-text', rows='3', placeholder='Caption') }}
+        {{ form.submit(class_='rounded-full border border-cinema-gold bg-cinema-gold px-6 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-cinema-bg') }}
+    </form>
+
+    <div class="space-y-4">
+        {% for memory in memories %}
+            <article class="rounded-2xl border border-cinema-line bg-cinema-panel/80 p-5">
+                <h2 class="font-display text-2xl text-cinema-text">{{ memory.category or 'Uncategorized' }}</h2>
+                <p class="mt-1 text-xs uppercase tracking-[0.16em] text-cinema-muted">{{ memory.image_path }}</p>
+                <p class="mt-2 text-cinema-muted">{{ memory.caption or '' }}</p>
+                <div class="mt-3 flex gap-2">
+                    <a href="{{ url_for('admin.edit_memory', memory_id=memory.id) }}" class="rounded-full border border-cinema-line px-3 py-1 text-xs uppercase tracking-[0.14em] text-cinema-text">Edit</a>
+                    <form method="post" action="{{ url_for('admin.delete_memory', memory_id=memory.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="rounded-full border border-cinema-line px-3 py-1 text-xs uppercase tracking-[0.14em] text-cinema-muted">Delete</button>
+                    </form>
+                </div>
+            </article>
+        {% else %}
+            <article class="rounded-2xl border border-dashed border-cinema-line bg-cinema-panel/70 p-14 text-center text-sm text-cinema-muted italic">
+                No memories have been added to the vault yet.
+            </article>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

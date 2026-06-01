@@ -21,4 +21,4 @@ moment = Moment()
 # Empty/missing = no cross-origin allowed (safest default).
 _raw_cors = os.getenv("SOCKETIO_CORS_ORIGINS", "")
 _cors_origins = [o.strip() for o in _raw_cors.split(",") if o.strip()] or []
-socketio = SocketIO(cors_allowed_origins=_cors_origins or None, manage_session=False)
+socketio = SocketIO(cors_allowed_origins=_cors_origins, manage_session=False)

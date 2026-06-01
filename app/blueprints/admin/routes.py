@@ -22,6 +22,7 @@ from app.models.memory import Memory
 from app.models.student import Student
 from app.models.user import User
 from app.models.wall_message import WallMessage
+from app.models.profile_edit_request import UpdateRequest
 from app.security.decorators import admin_required
 from app.utils.slug import generate_unique_username
 from app.security.upload_security import UploadValidationError
@@ -610,3 +611,71 @@ def api_chat_users():
 			for s in students
 		]
 	})
+
+
+@bp.get("/profile-edits")
+@admin_required
+def review_profile_edits():
+	pending_requests = UpdateRequest.query.filter_by(status="pending").order_by(UpdateRequest.requested_at.desc()).all()
+	return render_template("admin/review_profile_edits.html", pending_requests=pending_requests)
+
+
+@bp.post("/profile-edits/<int:request_id>/<string:decision>")
+@admin_required
+def process_profile_edit_request(request_id, decision):
+	if decision not in ("approve", "reject"):
+		abort(400)
+
+	req = UpdateRequest.query.get_or_404(request_id)
+	if req.status != "pending":
+		flash("This request has already been reviewed.", "warning")
+		return redirect(url_for("admin.review_profile_edits"))
+
+	from datetime import datetime, timezone
+	req.status = "approved" if decision == "approve" else "rejected"
+	req.reviewed_at = datetime.now(timezone.utc)
+
+	if decision == "approve":
+		student = req.student
+		try:
+			data = json.loads(req.updated_data)
+			# Apply fields
+			student.bio = data.get("bio")
+			student.status = data.get("status")
+			student.company = data.get("company")
+			student.location = data.get("location")
+			student.instagram = data.get("instagram")
+			student.linkedin = data.get("linkedin")
+			student.github = data.get("github")
+			student.portfolio = data.get("portfolio")
+			student.skills = data.get("skills")
+
+			old_photo = None
+			if data.get("photo"):
+				old_photo = student.photo
+				student.photo = data["photo"]
+
+			db.session.commit()
+			if old_photo:
+				_safe_remove_relative_path(old_photo, _upload_root("profile_photos"))
+			flash(f"Profile update approved for student {student.name}.", "success")
+		except Exception as e:
+			db.session.rollback()
+			flash(f"Error approving profile edit: {e}", "danger")
+	else:
+		# Rejected: clean up new uploaded photo since it won't be used
+		try:
+			data = json.loads(req.updated_data)
+			if data.get("photo"):
+				_safe_remove_relative_path(data["photo"], _upload_root("profile_photos"))
+		except Exception:
+			pass
+		try:
+			db.session.commit()
+			flash("Profile update rejected.", "info")
+		except Exception as e:
+			db.session.rollback()
+			flash(f"Error rejecting profile edit: {e}", "danger")
+
+	return redirect(url_for("admin.review_profile_edits"))
+

@@ -5,6 +5,7 @@ from app import create_app
 from app.extensions import bcrypt
 from app.models.student import Student
 from app.models.user import User
+from app.utils.slug import generate_unique_username
 from database.db import db
 
 
@@ -72,6 +73,7 @@ def seed_students() -> None:
 
         student = Student(
             user=user,
+            username=generate_unique_username(entry["name"]),
             name=entry["name"],
             company=entry["company"],
             location=entry["location"],

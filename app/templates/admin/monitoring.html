@@ -339,7 +339,12 @@
 (function() {
     'use strict';
 
-    const socket = io({ transports: ['websocket', 'polling'] });
+    const socket = io({
+        transports: ['websocket', 'polling'],
+        query: {
+            csrf_token: document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
+    });
     let globalPage = 1;
     let globalTotalPages = 1;
 

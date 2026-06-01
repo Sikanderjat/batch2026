@@ -557,6 +557,9 @@
     // ─── Socket ──────────────────────────────────────────────────
     const socket = io({
         transports: ['websocket', 'polling'],
+        query: {
+            csrf_token: document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        }
     });
 
     socket.on('connect', function() {

@@ -23,4 +23,6 @@ cookie.txt
 *.zip
 *.xlsx
 tmp/
+code-review-graph/
+
 

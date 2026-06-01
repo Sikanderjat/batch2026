@@ -51,10 +51,24 @@ def _is_rate_limited(user_id: int) -> bool:
 
 # ─── Connection lifecycle ────────────────────────────────────────────
 
+from flask_wtf.csrf import validate_csrf
+from flask import current_app
+
 @socketio.on("connect")
 def handle_connect():
     if not current_user.is_authenticated:
         return False  # reject the connection
+
+    csrf_token = flask_request.args.get("csrf_token")
+    if not csrf_token:
+        current_app.logger.warning(f"Connection rejected: No CSRF token provided for user {current_user.id}")
+        return False
+
+    try:
+        validate_csrf(csrf_token)
+    except Exception as e:
+        current_app.logger.warning(f"Connection rejected: CSRF token validation failed for user {current_user.id}: {e}")
+        return False
 
 
 @socketio.on("disconnect")

@@ -21,6 +21,7 @@ from app.models.memory import Memory
 from app.models.student import Student
 from app.models.user import User
 from app.models.wall_message import WallMessage
+from app.models.profile_edit_request import UpdateRequest
 from app.security.upload_security import UploadValidationError
 from app.security.upload_security import save_validated_upload
 from database.db import db
@@ -92,11 +93,11 @@ def _safe_remove_old_photo(relative_path, upload_root):
 
 
 def _sanitize(value):
-	"""Strip and escape a string value to prevent XSS."""
+	"""Strip and sanitize value for database storage."""
 	if value is None:
 		return None
 	stripped = str(value).strip()
-	return str(escape(stripped)) if stripped else None
+	return stripped if stripped else None
 
 
 @bp.get("/home")
@@ -121,30 +122,10 @@ def directory():
 		base_query = base_query.filter(or_(Student.name.ilike(like_term, escape="\\"), Student.company.ilike(like_term, escape="\\")))
 
 	if skills_query:
-		active_students = base_query.order_by(Student.id.asc()).all()
-		filtered_students = []
-		for student in active_students:
-			skills_dict = _parse_skills_dict(student.skills)
-			if _skills_match(skills_dict, skills_query):
-				filtered_students.append(student)
-
-		total = len(filtered_students)
-		start = (page - 1) * per_page
-		end = start + per_page
-		students = filtered_students[start:end]
-		total_pages = max((total + per_page - 1) // per_page, 1)
-
-		return render_template(
-			"students/directory.html",
-			students=students,
-			page=page,
-			per_page=per_page,
-			total=total,
-			total_pages=total_pages,
-			search=search,
-			skills_query=skills_query,
-			in_memory_filter=True,
-		)
+		# Escape wildcard characters for LIKE clause
+		escaped_skills = skills_query.replace("%", "\\%").replace("_", "\\_")
+		like_term = f"%{escaped_skills}%"
+		base_query = base_query.filter(Student.skills.ilike(like_term, escape="\\"))
 
 	pagination = base_query.order_by(Student.name.asc()).paginate(page=page, per_page=per_page, error_out=False)
 	return render_template(
@@ -217,46 +198,109 @@ def edit_own_profile(username):
 			flash("Skills JSON must be an object/dictionary.", "danger")
 			return render_template("profiles/edit_profile.html", form=form, student=student)
 
-		# Direct update — no approval gate
-		student.bio = _sanitize(form.bio.data)
-		student.status = _sanitize(form.status.data)
-		student.company = _sanitize(form.company.data)
-		student.location = _sanitize(form.location.data)
-		student.instagram = _sanitize(form.instagram.data)
-		student.linkedin = _sanitize(form.linkedin.data)
-		student.github = _sanitize(form.github.data)
-		student.portfolio = _sanitize(form.portfolio.data)
-		student.skills = json.dumps(parsed_skills, ensure_ascii=True)
+		# Determine if direct update or moderated update
+		if is_admin:
+			# Direct update
+			student.bio = _sanitize(form.bio.data)
+			student.status = _sanitize(form.status.data)
+			student.company = _sanitize(form.company.data)
+			student.location = _sanitize(form.location.data)
+			student.instagram = _sanitize(form.instagram.data)
+			student.linkedin = _sanitize(form.linkedin.data)
+			student.github = _sanitize(form.github.data)
+			student.portfolio = _sanitize(form.portfolio.data)
+			student.skills = json.dumps(parsed_skills, ensure_ascii=True)
 
-		# Handle photo upload
-		upload = request.files.get("photo")
-		old_photo = None
-		if upload and upload.filename:
+			# Handle photo upload
+			upload = request.files.get("photo")
+			old_photo = None
+			if upload and upload.filename:
+				try:
+					saved_name = save_validated_upload(
+						upload,
+						_upload_root("profile_photos"),
+						ALLOWED_IMAGE_EXTENSIONS,
+						ALLOWED_IMAGE_MIME_TYPES,
+					)
+					old_photo = student.photo
+					student.photo = saved_name
+				except UploadValidationError as exc:
+					flash(str(exc), "danger")
+					return render_template("profiles/edit_profile.html", form=form, student=student)
+
 			try:
-				saved_name = save_validated_upload(
-					upload,
-					_upload_root("profile_photos"),
-					ALLOWED_IMAGE_EXTENSIONS,
-					ALLOWED_IMAGE_MIME_TYPES,
-				)
-				old_photo = student.photo
-				student.photo = saved_name
-			except UploadValidationError as exc:
-				flash(str(exc), "danger")
+				db.session.commit()
+				if old_photo:
+					_safe_remove_old_photo(old_photo, _upload_root("profile_photos"))
+			except IntegrityError:
+				db.session.rollback()
+				flash("Could not save profile changes due to a data constraint. Please retry.", "danger")
 				return render_template("profiles/edit_profile.html", form=form, student=student)
 
-		try:
-			db.session.commit()
-			# Remove old photo file after successful commit
-			if old_photo:
-				_safe_remove_old_photo(old_photo, _upload_root("profile_photos"))
-		except IntegrityError:
-			db.session.rollback()
-			flash("Could not save profile changes due to a data constraint. Please retry.", "danger")
-			return render_template("profiles/edit_profile.html", form=form, student=student)
+			flash("Profile updated successfully.", "success")
+			return redirect(url_for("students.profile_detail", username=student.username))
 
-		flash("Profile updated successfully.", "success")
-		return redirect(url_for("students.profile_detail", username=student.username))
+		else:
+			# Moderated update queueing
+			updated_data = {
+				"bio": _sanitize(form.bio.data),
+				"status": _sanitize(form.status.data),
+				"company": _sanitize(form.company.data),
+				"location": _sanitize(form.location.data),
+				"instagram": _sanitize(form.instagram.data),
+				"linkedin": _sanitize(form.linkedin.data),
+				"github": _sanitize(form.github.data),
+				"portfolio": _sanitize(form.portfolio.data),
+				"skills": json.dumps(parsed_skills, ensure_ascii=True),
+			}
+
+			# Handle photo upload
+			upload = request.files.get("photo")
+			if upload and upload.filename:
+				try:
+					saved_name = save_validated_upload(
+						upload,
+						_upload_root("profile_photos"),
+						ALLOWED_IMAGE_EXTENSIONS,
+						ALLOWED_IMAGE_MIME_TYPES,
+					)
+					updated_data["photo"] = saved_name
+				except UploadValidationError as exc:
+					flash(str(exc), "danger")
+					return render_template("profiles/edit_profile.html", form=form, student=student)
+
+			# Remove any existing pending request
+			try:
+				existing_pending = UpdateRequest.query.filter_by(student_id=student.id, status="pending").first()
+				if existing_pending:
+					try:
+						old_data = json.loads(existing_pending.updated_data)
+						if old_data.get("photo") and upload and upload.filename:
+							_safe_remove_old_photo(old_data["photo"], _upload_root("profile_photos"))
+					except Exception:
+						pass
+					db.session.delete(existing_pending)
+			except Exception:
+				pass
+
+			new_request = UpdateRequest(
+				student_id=student.id,
+				updated_data=json.dumps(updated_data),
+				status="pending",
+			)
+			db.session.add(new_request)
+
+			try:
+				db.session.commit()
+			except IntegrityError:
+				db.session.rollback()
+				if updated_data.get("photo"):
+					_safe_remove_old_photo(updated_data["photo"], _upload_root("profile_photos"))
+				flash("Could not submit profile update due to a database constraint.", "danger")
+				return render_template("profiles/edit_profile.html", form=form, student=student)
+
+			flash("Your profile edits have been submitted to the admin moderation queue for approval.", "info")
+			return redirect(url_for("students.profile_detail", username=student.username))
 
 	return render_template("profiles/edit_profile.html", form=form, student=student)
 
@@ -357,8 +401,9 @@ def wall():
 
 	if form.validate_on_submit():
 		author_name = "Anonymous" if form.is_anonymous.data else (current_user.name or "Batch Mate")
+		user_id = None if form.is_anonymous.data else current_user.id
 		new_message = WallMessage(
-			user_id=current_user.id,
+			user_id=user_id,
 			author_name=author_name,
 			message_text=form.message_text.data.strip(),
 			is_anonymous=bool(form.is_anonymous.data),
@@ -379,7 +424,17 @@ def wall():
 	page = max(request.args.get("page", 1, type=int), 1)
 	per_page = _coerce_per_page(request.args.get("per_page", 12))
 
-	query = WallMessage.query.join(User, WallMessage.user_id == User.id).join(Student, User.id == Student.user_id).filter(Student.is_deleted.is_(False))
+	query = (
+		WallMessage.query
+		.outerjoin(User, WallMessage.user_id == User.id)
+		.outerjoin(Student, User.id == Student.user_id)
+		.filter(
+			or_(
+				WallMessage.is_anonymous.is_(True),
+				and_(Student.id.isnot(None), Student.is_deleted.is_(False))
+			)
+		)
+	)
 	
 	if author_filter:
 		# Escape wildcard characters for LIKE clause

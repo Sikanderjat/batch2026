@@ -1,5 +1,8 @@
 import os
 from datetime import timedelta
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 def _normalize_database_url(raw_url: str) -> str:
@@ -33,6 +36,12 @@ class ProductionConfig(BaseConfig):
     DEBUG = False
     SECRET_KEY = os.getenv("SECRET_KEY")  # Will be validated in get_config_class() if selected
     SQLALCHEMY_DATABASE_URI = _database_url("postgresql+psycopg2://user:password@localhost:5432/batch_community")
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_size": 5,
+        "max_overflow": 10,
+        "pool_pre_ping": True,
+        "pool_recycle": 300,
+    }
     SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

@@ -24,4 +24,23 @@ migrate = Migrate()
 # Empty/missing = no cross-origin allowed (safest default).
 _raw_cors = os.getenv("SOCKETIO_CORS_ORIGINS", "")
 _cors_origins = [o.strip() for o in _raw_cors.split(",") if o.strip()] or []
-socketio = SocketIO(cors_allowed_origins=_cors_origins, manage_session=False)
+redis_url = os.getenv("REDIS_URL")
+
+socketio = SocketIO(
+    cors_allowed_origins=_cors_origins, 
+    manage_session=False,
+    message_queue=redis_url if redis_url else None
+)
+
+redis_client = None
+
+def init_redis(app):
+    global redis_client
+    if redis_url:
+        import redis
+        try:
+            redis_client = redis.from_url(redis_url)
+            redis_client.ping()
+        except Exception as e:
+            app.logger.error(f"Failed to connect to Redis: {e}")
+            redis_client = None

@@ -69,10 +69,10 @@
             </section>
 
             <section class="flex flex-wrap gap-2 text-sm">
-                {% if student.linkedin %}<a href="{{ student.linkedin }}" target="_blank" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">LinkedIn</a>{% endif %}
-                {% if student.github %}<a href="{{ student.github }}" target="_blank" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">GitHub</a>{% endif %}
-                {% if student.instagram %}<a href="{{ student.instagram }}" target="_blank" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">Instagram</a>{% endif %}
-                {% if student.portfolio %}<a href="{{ student.portfolio }}" target="_blank" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">Portfolio</a>{% endif %}
+                {% if student.linkedin %}<a href="{{ student.linkedin }}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">LinkedIn</a>{% endif %}
+                {% if student.github %}<a href="{{ student.github }}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">GitHub</a>{% endif %}
+                {% if student.instagram %}<a href="{{ student.instagram }}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">Instagram</a>{% endif %}
+                {% if student.portfolio %}<a href="{{ student.portfolio }}" target="_blank" rel="noopener noreferrer" class="rounded-full border border-cinema-line px-3 py-1 text-cinema-muted hover:border-cinema-gold hover:text-cinema-gold">Portfolio</a>{% endif %}
             </section>
 
             <div class="flex flex-wrap items-center gap-3">

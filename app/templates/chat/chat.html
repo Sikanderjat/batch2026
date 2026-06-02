@@ -574,9 +574,27 @@
         loadRecentDMs();
     });
 
-    socket.on('disconnect', function() {
-        console.log('Disconnected from chat server');
+    socket.on('disconnect', function(reason) {
+        console.warn('Disconnected from chat server:', reason);
+        appendStatus("Connection lost (" + reason + "). Reconnecting...");
     });
+
+    socket.on('connect_error', function(error) {
+        console.error('Connection error:', error);
+        appendStatus("Connection error. Retrying...");
+    });
+
+    function appendStatus(msg) {
+        const container = document.getElementById('chatMessages');
+        const empty = document.getElementById('chatEmpty');
+        if (empty) empty.style.display = 'none';
+        
+        const div = document.createElement('div');
+        div.className = 'status-msg';
+        div.textContent = msg;
+        container.appendChild(div);
+        scrollToBottom();
+    }
 
     // ─── Receive messages ────────────────────────────────────────
     socket.on('new_message', function(data) {
@@ -828,13 +846,6 @@
         container.appendChild(bubble);
     }
 
-    function appendStatus(text) {
-        const container = document.getElementById('chatMessages');
-        const el = document.createElement('div');
-        el.className = 'status-msg';
-        el.textContent = text;
-        container.appendChild(el);
-    }
 
     function clearMessages() {
         const container = document.getElementById('chatMessages');

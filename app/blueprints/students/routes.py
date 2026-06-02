@@ -1,7 +1,7 @@
 import json
 import os
 
-from flask import abort
+from flask import current_app, abort
 from flask import flash
 from flask import redirect
 from flask import render_template
@@ -226,7 +226,8 @@ def edit_own_profile(username):
 					old_photo = student.photo
 					student.photo = saved_name
 				except UploadValidationError as exc:
-					flash(str(exc), "danger")
+					current_app.logger.error(f"Operation failed: {exc}")
+					flash("An error occurred while processing your request.", "danger")
 					return render_template("profiles/edit_profile.html", form=form, student=student)
 
 			try:
@@ -272,7 +273,8 @@ def edit_own_profile(username):
 					)
 					updated_data["photo"] = saved_name
 				except UploadValidationError as exc:
-					flash(str(exc), "danger")
+					current_app.logger.error(f"Operation failed: {exc}")
+					flash("An error occurred while processing your request.", "danger")
 					return render_template("profiles/edit_profile.html", form=form, student=student)
 
 			new_request = UpdateRequest(

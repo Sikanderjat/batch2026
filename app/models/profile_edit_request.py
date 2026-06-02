@@ -5,7 +5,7 @@ class UpdateRequest(db.Model):
 	__tablename__ = "update_requests"
 
 	id = db.Column(db.Integer, primary_key=True)
-	student_id = db.Column(db.Integer, db.ForeignKey("students.id"), nullable=False)
+	student_id = db.Column(db.Integer, db.ForeignKey("students.id", ondelete="CASCADE"), nullable=False)
 	updated_data = db.Column(db.Text, nullable=False)
 	status = db.Column(db.String(20), nullable=False, default="pending")
 	requested_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=db.func.now())

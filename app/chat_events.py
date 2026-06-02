@@ -34,21 +34,37 @@ def _get_dm_room(user_id_1, user_id_2):
 
 
 # ─── Rate limiting for chat messages ────────────────────────────────
-# Simple in-memory per-user throttle: max 10 messages per 10 seconds.
+# Max 10 messages per 10 seconds.
 _MSG_RATE_LIMIT = 10
 _MSG_RATE_WINDOW = 10  # seconds
 _user_msg_timestamps: dict[int, list[float]] = defaultdict(list)
 
-
 def _is_rate_limited(user_id: int) -> bool:
     """Return True if the user has exceeded the message rate limit."""
-    now = time.time()
+    from app.extensions import redis_client
+    now_float = time.time()
+    now_int = int(now_float)
+    
+    if redis_client:
+        key = f"chat_rate_limit:{user_id}"
+        try:
+            pipe = redis_client.pipeline()
+            pipe.zremrangebyscore(key, 0, now_int - _MSG_RATE_WINDOW)
+            pipe.zadd(key, {f"{now_int}:{now_float}": now_int})
+            pipe.zcard(key)
+            pipe.expire(key, _MSG_RATE_WINDOW + 1)
+            results = pipe.execute()
+            count = results[2]
+            return count > _MSG_RATE_LIMIT
+        except Exception:
+            pass # Fallback to memory on error
+
+    # Fallback to memory
     timestamps = _user_msg_timestamps[user_id]
-    # Prune old entries
-    _user_msg_timestamps[user_id] = [t for t in timestamps if now - t < _MSG_RATE_WINDOW]
+    _user_msg_timestamps[user_id] = [t for t in timestamps if now_float - t < _MSG_RATE_WINDOW]
     if len(_user_msg_timestamps[user_id]) >= _MSG_RATE_LIMIT:
         return True
-    _user_msg_timestamps[user_id].append(now)
+    _user_msg_timestamps[user_id].append(now_float)
     return False
 
 
@@ -262,6 +278,8 @@ def handle_admin_monitor(data):
 
     user1_id = data.get("user1_id")
     user2_id = data.get("user2_id")
+    limit = max(1, min(data.get("limit", 100), 500))
+    offset = max(0, data.get("offset", 0))
 
     if not user1_id or not user2_id:
         return
@@ -282,14 +300,18 @@ def handle_admin_monitor(data):
                 and_(Message.sender_id == user2_id, Message.recipient_id == user1_id),
             ),
         )
-        .order_by(Message.timestamp.asc())
+        .order_by(Message.timestamp.desc())
+        .offset(offset)
+        .limit(limit)
         .all()
     )
 
     emit("admin_monitor_response", {
         "user1_id": user1_id,
         "user2_id": user2_id,
-        "messages": [m.to_dict() for m in messages],
+        "messages": [m.to_dict() for m in reversed(messages)],
+        "offset": offset + len(messages),
+        "has_more": len(messages) == limit
     })
 
 

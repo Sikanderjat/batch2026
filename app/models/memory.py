@@ -8,7 +8,7 @@ class Memory(db.Model):
     image_path = db.Column(db.String(255), nullable=False)
     category = db.Column(db.String(100), nullable=True)
     caption = db.Column(db.Text, nullable=True)
-    uploaded_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    uploaded_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=db.func.now())
 
     __table_args__ = (

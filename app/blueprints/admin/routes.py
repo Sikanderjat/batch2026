@@ -3,7 +3,7 @@ import os
 import secrets
 from datetime import timezone
 
-from flask import abort
+from flask import current_app, abort
 from flask import flash
 from flask import redirect
 from flask import render_template
@@ -130,7 +130,8 @@ def create_student():
 				)
 				student.photo = saved_name
 			except UploadValidationError as exc:
-				flash(str(exc), "danger")
+				current_app.logger.error(f"Operation failed: {exc}")
+				flash("An error occurred while processing your request.", "danger")
 				return render_template("admin/student_form.html", form=form, mode="create", student=None)
 
 		try:
@@ -216,7 +217,8 @@ def edit_student(student_id):
 					old_photo = student.photo
 				student.photo = saved_name
 			except UploadValidationError as exc:
-				flash(str(exc), "danger")
+				current_app.logger.error(f"Operation failed: {exc}")
+				flash("An error occurred while processing your request.", "danger")
 				return render_template("admin/student_form.html", form=form, mode="edit", student=student)
 
 		try:
@@ -318,7 +320,8 @@ def manage_events():
 					ALLOWED_IMAGE_MIME_TYPES,
 				)
 			except UploadValidationError as exc:
-				flash(str(exc), "danger")
+				current_app.logger.error(f"Operation failed: {exc}")
+				flash("An error occurred while processing your request.", "danger")
 				pagination = Event.query.order_by(Event.date.desc()).paginate(page=page, per_page=10, error_out=False)
 				return render_template("admin/events.html", form=form, events=pagination.items, pagination=pagination)
 
@@ -396,7 +399,8 @@ def edit_event(event_id):
 					ALLOWED_IMAGE_MIME_TYPES,
 				)
 			except UploadValidationError as exc:
-				flash(str(exc), "danger")
+				current_app.logger.error(f"Operation failed: {exc}")
+				flash("An error occurred while processing your request.", "danger")
 				return render_template("admin/event_form.html", form=form, event=event)
 
 			merged_files = parsed_images.get("files")
@@ -479,7 +483,8 @@ def manage_memories():
 				ALLOWED_IMAGE_MIME_TYPES,
 			)
 		except UploadValidationError as exc:
-			flash(str(exc), "danger")
+			current_app.logger.error(f"Operation failed: {exc}")
+			flash("An error occurred while processing your request.", "danger")
 			pagination = Memory.query.order_by(Memory.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
 			return render_template("admin/memories.html", form=form, memories=pagination.items, pagination=pagination)
 
@@ -533,7 +538,8 @@ def edit_memory(memory_id):
 					ALLOWED_IMAGE_MIME_TYPES,
 				)
 			except UploadValidationError as exc:
-				flash(str(exc), "danger")
+				current_app.logger.error(f"Operation failed: {exc}")
+				flash("An error occurred while processing your request.", "danger")
 				return render_template("admin/memory_form.html", form=form, memory=memory)
 
 			memory.image_path = saved_name
@@ -596,7 +602,8 @@ def delete_wall_message(message_id):
 @bp.get("/chat-monitoring")
 @admin_required
 def chat_monitoring():
-	students = Student.query.filter_by(is_deleted=False).order_by(Student.name.asc()).all()
+	from sqlalchemy.orm import joinedload
+	students = Student.query.options(joinedload(Student.user)).filter_by(is_deleted=False).order_by(Student.name.asc()).all()
 	return render_template("admin/monitoring.html", students=students)
 
 
@@ -621,7 +628,8 @@ def api_chat_users():
 @bp.get("/profile-edits")
 @admin_required
 def review_profile_edits():
-	pending_requests = UpdateRequest.query.filter_by(status="pending").order_by(UpdateRequest.requested_at.desc()).all()
+	from sqlalchemy.orm import joinedload
+	pending_requests = UpdateRequest.query.options(joinedload(UpdateRequest.student)).filter_by(status="pending").order_by(UpdateRequest.requested_at.desc()).all()
 	return render_template("admin/review_profile_edits.html", pending_requests=pending_requests)
 
 

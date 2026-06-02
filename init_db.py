@@ -25,7 +25,7 @@ def main() -> None:
     ensure_upload_dirs(Path(app.root_path).parent)
 
     with app.app_context():
-        db.create_all()
+        pass  # Rely on Alembic migrations instead of db.create_all()
 
     print("Database tables created and upload folders ensured.")
 

@@ -58,7 +58,16 @@ class TestingConfig(BaseConfig):
 
 
 def get_config_name() -> str:
-    return os.getenv("APP_ENV", "development").lower()
+    env_name = os.getenv("APP_ENV")
+    if not env_name:
+        raise ValueError("APP_ENV environment variable is missing. Must be set to 'development', 'production', or 'testing'.")
+    
+    env_name = env_name.lower()
+    if env_name not in ["development", "production", "testing"]:
+        raise ValueError(f"Invalid APP_ENV: {env_name}. Must be 'development', 'production', or 'testing'.")
+    
+    return env_name
+
 
 
 def get_config_class():

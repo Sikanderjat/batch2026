@@ -39,6 +39,9 @@ def create_app(config_object=None) -> Flask:
 	moment.init_app(app)
 	socketio.init_app(app)
 
+	from app.extensions import init_redis
+	init_redis(app)
+
 	login_manager.login_view = "auth.login"
 	login_manager.login_message_category = "warning"
 
@@ -65,6 +68,18 @@ def register_root_routes(app: Flask) -> None:
 		if current_user.is_authenticated:
 			return redirect(url_for("students.home"))
 		return redirect(url_for("auth.login"))
+
+	@app.get("/health")
+	def health_check():
+		try:
+			db.session.execute(db.text('SELECT 1'))
+			from app.extensions import redis_client
+			if redis_client:
+				redis_client.ping()
+			return {"status": "healthy", "database": "up", "redis": "up" if redis_client else "not configured"}, 200
+		except Exception as e:
+			app.logger.error(f"Health check failed: {e}")
+			return {"status": "unhealthy", "error": "Service unavailable"}, 503
 
 
 def register_blueprints(app: Flask) -> None:
@@ -123,6 +138,19 @@ def register_security_hooks(app: Flask) -> None:
 		return None
 
 
+def register_error_handlers(app: Flask) -> None:
+	from flask import render_template
+	from database.db import db
+	
+	@app.errorhandler(404)
+	def not_found_error(error):
+		return render_template("errors/404.html"), 404
+
+	@app.errorhandler(500)
+	def internal_error(error):
+		db.session.rollback()
+		return render_template("errors/500.html"), 500
+
 def configure_cache_headers(app: Flask) -> None:
 	@app.after_request
 	def add_cache_headers(response):
@@ -135,12 +163,24 @@ def configure_cache_headers(app: Flask) -> None:
 
 
 def configure_security_headers(app: Flask) -> None:
+	import secrets
+	from flask import g
+
+	@app.before_request
+	def generate_nonce():
+		g.csp_nonce = secrets.token_urlsafe(16)
+
+	@app.context_processor
+	def inject_nonce():
+		return dict(csp_nonce=lambda: getattr(g, 'csp_nonce', ''))
+
 	@app.after_request
 	def add_security_headers(response):
+		nonce = getattr(g, 'csp_nonce', '')
 		csp_policies = {
 			"default-src": "'self'",
-			"script-src": "'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.socket.io",
-			"style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+			"script-src": f"'self' 'nonce-{nonce}' https://cdn.tailwindcss.com https://cdn.socket.io",
+			"style-src": f"'self' 'nonce-{nonce}' https://fonts.googleapis.com",
 			"font-src": "'self' https://fonts.gstatic.com",
 			"img-src": "'self' data: http: https:",
 			"connect-src": "'self' ws: wss:",
@@ -180,11 +220,26 @@ def configure_logging(app: Flask) -> None:
 	log_level = getattr(logging, str(log_level_name).upper(), logging.INFO)
 	app.logger.setLevel(log_level)
 
-	formatter = logging.Formatter(
-		"%(asctime)s | %(levelname)s | %(name)s | %(message)s"
-	)
+	import json
+	class StructuredFormatter(logging.Formatter):
+		def format(self, record):
+			log_data = {
+				"timestamp": self.formatTime(record, self.datefmt),
+				"level": record.levelname,
+				"name": record.name,
+				"message": record.getMessage(),
+			}
+			if record.exc_info:
+				log_data["exception"] = self.formatException(record.exc_info)
+			from flask import has_request_context, request
+			if has_request_context():
+				log_data["path"] = request.path
+				log_data["method"] = request.method
+				log_data["ip"] = request.remote_addr
+			return json.dumps(log_data)
+
 	handler = logging.StreamHandler()
 	handler.setLevel(log_level)
-	handler.setFormatter(formatter)
+	handler.setFormatter(StructuredFormatter())
 	app.logger.addHandler(handler)
 	app.logger.propagate = False

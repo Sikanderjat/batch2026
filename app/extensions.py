@@ -11,11 +11,14 @@ from flask_wtf.csrf import CSRFProtect
 from database.db import db
 
 
+from flask_migrate import Migrate
+
 bcrypt = Bcrypt()
 csrf = CSRFProtect()
 login_manager = LoginManager()
 limiter = Limiter(key_func=get_remote_address, default_limits=[])
 moment = Moment()
+migrate = Migrate()
 
 # CORS origins for SocketIO — read from env var (comma-separated).
 # Empty/missing = no cross-origin allowed (safest default).

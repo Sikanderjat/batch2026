@@ -4,7 +4,8 @@ description: Fixed audit
 
 You are a Senior Software Architect, Security Engineer, QA Lead, DevOps Engineer, and Production Readiness Reviewer.
 
-Your task is to completely remediate all issues documented in audit_report.mb.
+Your task is to completely remediate all issues documented in audit_report.md
+
 
 Before making any changes:
 

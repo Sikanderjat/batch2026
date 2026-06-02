@@ -334,7 +334,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js" integrity="sha384-2huaZvOR9iDzHqslqwpR87isEmrfxqyWOF7hr7BY6KG0+hVKLoEXMPUJw3ynWuhO" crossorigin="anonymous"></script>
 <script>
 (function() {
     'use strict';
@@ -469,26 +469,49 @@
         div.className = 'conv-msg' + (m.is_deleted ? ' conv-msg-deleted' : '');
         div.id = 'admin-msg-' + m.id;
 
-        const initial = m.sender_name ? m.sender_name[0].toUpperCase() : '?';
-        const time = m.timestamp ? new Date(m.timestamp).toLocaleString() : '';
-        const content = m.is_deleted ? '🗑 This message was deleted.' : m.content;
+        const avatar = document.createElement('div');
+        avatar.className = 'conv-msg-avatar';
+        avatar.textContent = m.sender_name ? m.sender_name[0].toUpperCase() : '?';
+        div.appendChild(avatar);
 
-        let deleteBtn = '';
+        const body = document.createElement('div');
+        body.className = 'conv-msg-body';
+
+        const header = document.createElement('div');
+        header.className = 'conv-msg-header';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'conv-msg-name';
+        nameSpan.textContent = m.sender_name || 'Unknown';
+        header.appendChild(nameSpan);
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'conv-msg-time';
+        timeSpan.textContent = m.timestamp ? new Date(m.timestamp).toLocaleString() : '';
+        header.appendChild(timeSpan);
+
+        body.appendChild(header);
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'conv-msg-content';
+        if (m.is_deleted) {
+            contentDiv.textContent = '🗑 This message was deleted.';
+        } else {
+            contentDiv.textContent = m.content;
+        }
+        body.appendChild(contentDiv);
+
+        div.appendChild(body);
+
         if (!m.is_deleted) {
-            deleteBtn = `<button class="conv-msg-delete-btn" onclick="adminDeleteMsg(${m.id})" title="Delete message">🗑</button>`;
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'conv-msg-delete-btn';
+            deleteBtn.title = 'Delete message';
+            deleteBtn.textContent = '🗑';
+            deleteBtn.onclick = function() { adminDeleteMsg(m.id); };
+            div.appendChild(deleteBtn);
         }
 
-        div.innerHTML = `
-            <div class="conv-msg-avatar">${initial}</div>
-            <div class="conv-msg-body">
-                <div class="conv-msg-header">
-                    <span class="conv-msg-name">${m.sender_name}</span>
-                    <span class="conv-msg-time">${time}</span>
-                </div>
-                <div class="conv-msg-content">${content}</div>
-            </div>
-            ${deleteBtn}
-        `;
         return div;
     }
 

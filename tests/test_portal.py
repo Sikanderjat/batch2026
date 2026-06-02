@@ -156,6 +156,46 @@ class PortalTestCase(unittest.TestCase):
         self.assertEqual(updated_student.company, "TechCorp")
         self.assertEqual(json.loads(updated_student.skills)["python"], "expert")
 
+    def test_profile_update_concurrency_block(self):
+        """Verify that a second profile edit request is blocked if a pending one exists."""
+        # Disable WTForms CSRF protection for testing this post route
+        self.app.config["WTF_CSRF_ENABLED"] = False
+
+        # 1. First pending request
+        req1 = UpdateRequest(
+            student_id=self.student.id,
+            updated_data=json.dumps({"bio": "Bio 1"}),
+            status="pending"
+        )
+        db.session.add(req1)
+        db.session.commit()
+
+        # 2. Try to submit a second one using the edit profile route
+        with self.client.session_transaction() as sess:
+            sess["_user_id"] = str(self.student_user.id)
+            sess["_fresh"] = True
+
+        response = self.client.post(
+            f"/students/{self.student.username}/edit",
+            data={
+                "bio": "Bio 2",
+                "status": "Coding",
+                "company": "Company 2",
+                "location": "Loc 2",
+                "instagram": "https://instagram.com/2",
+                "linkedin": "https://linkedin.com/2",
+                "github": "https://github.com/2",
+                "portfolio": "https://portfolio.com/2",
+                "skills": '{"python": "expert"}'
+            },
+            follow_redirects=True
+        )
+
+        # Confirm we get the flash warning and the new request was NOT added (only 1 pending request remains)
+        self.assertIn(b"You already have a pending profile update request", response.data)
+        pending_count = UpdateRequest.query.filter_by(student_id=self.student.id, status="pending").count()
+        self.assertEqual(pending_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

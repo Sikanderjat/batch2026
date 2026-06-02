@@ -11,4 +11,9 @@ class Memory(db.Model):
     uploaded_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=db.func.now())
 
+    __table_args__ = (
+        db.Index("idx_memories_category", "category"),
+        db.Index("idx_memories_created_at", "created_at"),
+    )
+
     uploader = db.relationship("User", back_populates="uploaded_memories")

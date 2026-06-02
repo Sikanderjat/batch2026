@@ -27,6 +27,7 @@ from app.security.decorators import admin_required
 from app.utils.slug import generate_unique_username
 from app.security.upload_security import UploadValidationError
 from app.security.upload_security import save_validated_upload
+from app.utils.url import sanitize_url
 from database.db import db
 
 
@@ -67,8 +68,9 @@ def dashboard():
 @bp.get("/students")
 @admin_required
 def manage_students():
-	students = Student.query.filter_by(is_deleted=False).order_by(Student.id.asc()).all()
-	return render_template("admin/manage_students.html", students=students)
+	page = request.args.get("page", 1, type=int)
+	pagination = Student.query.filter_by(is_deleted=False).order_by(Student.id.asc()).paginate(page=page, per_page=10, error_out=False)
+	return render_template("admin/manage_students.html", students=pagination.items, pagination=pagination)
 
 
 @bp.route("/students/new", methods=["GET", "POST"])
@@ -110,10 +112,10 @@ def create_student():
 			company=(form.company.data or "").strip() or None,
 			location=(form.location.data or "").strip() or None,
 			skills=json.dumps(skills_dict, ensure_ascii=True),
-			instagram=(form.instagram.data or "").strip() or None,
-			linkedin=(form.linkedin.data or "").strip() or None,
-			github=(form.github.data or "").strip() or None,
-			portfolio=(form.portfolio.data or "").strip() or None,
+			instagram=sanitize_url(form.instagram.data),
+			linkedin=sanitize_url(form.linkedin.data),
+			github=sanitize_url(form.github.data),
+			portfolio=sanitize_url(form.portfolio.data),
 		)
 
 		upload = request.files.get("photo")
@@ -194,10 +196,10 @@ def edit_student(student_id):
 		student.company = (form.company.data or "").strip() or None
 		student.location = (form.location.data or "").strip() or None
 		student.skills = json.dumps(skills_dict, ensure_ascii=True)
-		student.instagram = (form.instagram.data or "").strip() or None
-		student.linkedin = (form.linkedin.data or "").strip() or None
-		student.github = (form.github.data or "").strip() or None
-		student.portfolio = (form.portfolio.data or "").strip() or None
+		student.instagram = sanitize_url(form.instagram.data)
+		student.linkedin = sanitize_url(form.linkedin.data)
+		student.github = sanitize_url(form.github.data)
+		student.portfolio = sanitize_url(form.portfolio.data)
 
 		upload = request.files.get("photo")
 		saved_name = None
@@ -287,6 +289,7 @@ def delete_student(student_id):
 @admin_required
 def manage_events():
 	form = EventForm()
+	page = request.args.get("page", 1, type=int)
 
 	if form.validate_on_submit():
 		images_payload = {}
@@ -296,12 +299,12 @@ def manage_events():
 				parsed_images = json.loads(raw_images)
 			except ValueError:
 				flash("Images must be valid JSON.", "danger")
-				events = Event.query.order_by(Event.date.desc()).all()
-				return render_template("admin/events.html", form=form, events=events)
+				pagination = Event.query.order_by(Event.date.desc()).paginate(page=page, per_page=10, error_out=False)
+				return render_template("admin/events.html", form=form, events=pagination.items, pagination=pagination)
 			if not isinstance(parsed_images, dict):
 				flash("Images JSON must be an object/dictionary.", "danger")
-				events = Event.query.order_by(Event.date.desc()).all()
-				return render_template("admin/events.html", form=form, events=events)
+				pagination = Event.query.order_by(Event.date.desc()).paginate(page=page, per_page=10, error_out=False)
+				return render_template("admin/events.html", form=form, events=pagination.items, pagination=pagination)
 			images_payload = parsed_images
 
 		upload = request.files.get("event_image")
@@ -316,8 +319,8 @@ def manage_events():
 				)
 			except UploadValidationError as exc:
 				flash(str(exc), "danger")
-				events = Event.query.order_by(Event.date.desc()).all()
-				return render_template("admin/events.html", form=form, events=events)
+				pagination = Event.query.order_by(Event.date.desc()).paginate(page=page, per_page=10, error_out=False)
+				return render_template("admin/events.html", form=form, events=pagination.items, pagination=pagination)
 
 			images_payload.setdefault("files", [])
 			images_payload["files"].append(saved_name)
@@ -338,14 +341,14 @@ def manage_events():
 			if saved_name:
 				_safe_remove_relative_path(saved_name, _upload_root("events"))
 			flash("Failed to save event due to a database constraint.", "danger")
-			events = Event.query.order_by(Event.date.desc()).all()
-			return render_template("admin/events.html", form=form, events=events)
+			pagination = Event.query.order_by(Event.date.desc()).paginate(page=page, per_page=10, error_out=False)
+			return render_template("admin/events.html", form=form, events=pagination.items, pagination=pagination)
 
 		flash("Event created.", "success")
 		return redirect(url_for("admin.manage_events"))
 
-	events = Event.query.order_by(Event.date.desc()).all()
-	return render_template("admin/events.html", form=form, events=events)
+	pagination = Event.query.order_by(Event.date.desc()).paginate(page=page, per_page=10, error_out=False)
+	return render_template("admin/events.html", form=form, events=pagination.items, pagination=pagination)
 
 
 @bp.route("/events/<int:event_id>/edit", methods=["GET", "POST"])
@@ -459,12 +462,14 @@ def delete_event(event_id):
 @admin_required
 def manage_memories():
 	form = MemoryForm()
+	page = request.args.get("page", 1, type=int)
+
 	if form.validate_on_submit():
 		upload = request.files.get("image")
 		if not upload or not upload.filename:
 			flash("Memory image is required.", "danger")
-			memories = Memory.query.order_by(Memory.created_at.desc()).all()
-			return render_template("admin/memories.html", form=form, memories=memories)
+			pagination = Memory.query.order_by(Memory.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
+			return render_template("admin/memories.html", form=form, memories=pagination.items, pagination=pagination)
 
 		try:
 			saved_name = save_validated_upload(
@@ -475,8 +480,8 @@ def manage_memories():
 			)
 		except UploadValidationError as exc:
 			flash(str(exc), "danger")
-			memories = Memory.query.order_by(Memory.created_at.desc()).all()
-			return render_template("admin/memories.html", form=form, memories=memories)
+			pagination = Memory.query.order_by(Memory.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
+			return render_template("admin/memories.html", form=form, memories=pagination.items, pagination=pagination)
 
 		memory = Memory(
 			image_path=saved_name,
@@ -493,14 +498,14 @@ def manage_memories():
 			if saved_name:
 				_safe_remove_relative_path(saved_name, _upload_root("memories"))
 			flash("Failed to save memory due to a database constraint.", "danger")
-			memories = Memory.query.order_by(Memory.created_at.desc()).all()
-			return render_template("admin/memories.html", form=form, memories=memories)
+			pagination = Memory.query.order_by(Memory.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
+			return render_template("admin/memories.html", form=form, memories=pagination.items, pagination=pagination)
 
 		flash("Memory created.", "success")
 		return redirect(url_for("admin.manage_memories"))
 
-	memories = Memory.query.order_by(Memory.created_at.desc()).all()
-	return render_template("admin/memories.html", form=form, memories=memories)
+	pagination = Memory.query.order_by(Memory.created_at.desc()).paginate(page=page, per_page=10, error_out=False)
+	return render_template("admin/memories.html", form=form, memories=pagination.items, pagination=pagination)
 
 
 @bp.route("/memories/<int:memory_id>/edit", methods=["GET", "POST"])

@@ -11,3 +11,8 @@ class Event(db.Model):
     location = db.Column(db.String(255), nullable=True)
     images = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=db.func.now())
+
+    __table_args__ = (
+        db.Index("idx_events_date", "date"),
+    )
+

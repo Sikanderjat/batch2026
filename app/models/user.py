@@ -35,3 +35,13 @@ class User(UserMixin, db.Model):
 	received_messages = db.relationship(
 		"Message", foreign_keys="Message.recipient_id", back_populates="recipient", lazy="dynamic"
 	)
+
+
+class FailedLogin(db.Model):
+	__tablename__ = "failed_logins"
+
+	id = db.Column(db.Integer, primary_key=True)
+	email = db.Column(db.String(255), unique=True, nullable=False)
+	attempts = db.Column(db.Integer, nullable=False, default=0)
+	lockout_until = db.Column(db.DateTime(timezone=True), nullable=True)
+

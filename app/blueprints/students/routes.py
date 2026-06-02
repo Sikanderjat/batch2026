@@ -10,7 +10,7 @@ from flask import url_for
 from flask_login import current_user
 from flask_login import login_required
 from markupsafe import escape
-from sqlalchemy import or_
+from sqlalchemy import or_, and_
 from sqlalchemy.exc import IntegrityError
 
 from app.blueprints.students import bp
@@ -24,6 +24,7 @@ from app.models.wall_message import WallMessage
 from app.models.profile_edit_request import UpdateRequest
 from app.security.upload_security import UploadValidationError
 from app.security.upload_security import save_validated_upload
+from app.utils.url import sanitize_url
 from database.db import db
 
 
@@ -205,10 +206,10 @@ def edit_own_profile(username):
 			student.status = _sanitize(form.status.data)
 			student.company = _sanitize(form.company.data)
 			student.location = _sanitize(form.location.data)
-			student.instagram = _sanitize(form.instagram.data)
-			student.linkedin = _sanitize(form.linkedin.data)
-			student.github = _sanitize(form.github.data)
-			student.portfolio = _sanitize(form.portfolio.data)
+			student.instagram = sanitize_url(form.instagram.data)
+			student.linkedin = sanitize_url(form.linkedin.data)
+			student.github = sanitize_url(form.github.data)
+			student.portfolio = sanitize_url(form.portfolio.data)
 			student.skills = json.dumps(parsed_skills, ensure_ascii=True)
 
 			# Handle photo upload
@@ -242,15 +243,20 @@ def edit_own_profile(username):
 
 		else:
 			# Moderated update queueing
+			existing_pending = UpdateRequest.query.filter_by(student_id=student.id, status="pending").first()
+			if existing_pending:
+				flash("You already have a pending profile update request. Please wait for an admin to review it before submitting another.", "warning")
+				return render_template("profiles/edit_profile.html", form=form, student=student)
+
 			updated_data = {
 				"bio": _sanitize(form.bio.data),
 				"status": _sanitize(form.status.data),
 				"company": _sanitize(form.company.data),
 				"location": _sanitize(form.location.data),
-				"instagram": _sanitize(form.instagram.data),
-				"linkedin": _sanitize(form.linkedin.data),
-				"github": _sanitize(form.github.data),
-				"portfolio": _sanitize(form.portfolio.data),
+				"instagram": sanitize_url(form.instagram.data),
+				"linkedin": sanitize_url(form.linkedin.data),
+				"github": sanitize_url(form.github.data),
+				"portfolio": sanitize_url(form.portfolio.data),
 				"skills": json.dumps(parsed_skills, ensure_ascii=True),
 			}
 
@@ -268,20 +274,6 @@ def edit_own_profile(username):
 				except UploadValidationError as exc:
 					flash(str(exc), "danger")
 					return render_template("profiles/edit_profile.html", form=form, student=student)
-
-			# Remove any existing pending request
-			try:
-				existing_pending = UpdateRequest.query.filter_by(student_id=student.id, status="pending").first()
-				if existing_pending:
-					try:
-						old_data = json.loads(existing_pending.updated_data)
-						if old_data.get("photo") and upload and upload.filename:
-							_safe_remove_old_photo(old_data["photo"], _upload_root("profile_photos"))
-					except Exception:
-						pass
-					db.session.delete(existing_pending)
-			except Exception:
-				pass
 
 			new_request = UpdateRequest(
 				student_id=student.id,

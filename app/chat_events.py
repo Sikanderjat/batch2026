@@ -26,8 +26,11 @@ from database.db import db
 
 def _get_dm_room(user_id_1, user_id_2):
     """Derive a deterministic private room name from two user IDs."""
-    low, high = sorted([int(user_id_1), int(user_id_2)])
-    return f"dm_{low}_{high}"
+    try:
+        low, high = sorted([int(user_id_1), int(user_id_2)])
+        return f"dm_{low}_{high}"
+    except (ValueError, TypeError):
+        return None
 
 
 # ─── Rate limiting for chat messages ────────────────────────────────
@@ -97,11 +100,17 @@ def handle_join_room(data):
         target_id = data.get("target_id")
         if not target_id:
             return
+        try:
+            target_id_int = int(target_id)
+        except (ValueError, TypeError):
+            return
         # Verify target user exists
-        target = User.query.get(int(target_id))
+        target = User.query.get(target_id_int)
         if not target:
             return
-        room = _get_dm_room(current_user.id, target_id)
+        room = _get_dm_room(current_user.id, target_id_int)
+        if not room:
+            return
         join_room(room)
         emit("status", {
             "message": f"{current_user.name} joined the conversation.",
@@ -161,7 +170,10 @@ def handle_send_message(data):
         if not target_id:
             return
 
-        target_id = int(target_id)
+        try:
+            target_id = int(target_id)
+        except (ValueError, TypeError):
+            return
 
         # Verify sender is part of this DM or is an admin
         if current_user.id != target_id and current_user.role != "admin":
@@ -170,6 +182,8 @@ def handle_send_message(data):
                 return
 
         room = _get_dm_room(current_user.id, target_id)
+        if not room:
+            return
 
         try:
             msg = Message(
@@ -209,7 +223,12 @@ def handle_delete_message(data):
     if not message_id:
         return
 
-    msg = Message.query.get(int(message_id))
+    try:
+        message_id_int = int(message_id)
+    except (ValueError, TypeError):
+        return
+
+    msg = Message.query.get(message_id_int)
     if not msg:
         return
 
@@ -247,8 +266,11 @@ def handle_admin_monitor(data):
     if not user1_id or not user2_id:
         return
 
-    user1_id = int(user1_id)
-    user2_id = int(user2_id)
+    try:
+        user1_id = int(user1_id)
+        user2_id = int(user2_id)
+    except (ValueError, TypeError):
+        return
 
     from sqlalchemy import or_, and_
 

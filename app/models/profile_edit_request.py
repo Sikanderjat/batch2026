@@ -13,7 +13,13 @@ class UpdateRequest(db.Model):
 
 	__table_args__ = (
 		db.CheckConstraint("status IN ('pending', 'approved', 'rejected')", name="ck_update_requests_status"),
-		db.Index("uix_pending_update_request", "student_id", unique=True, sqlite_where=db.text("status = 'pending'")),
+		db.Index(
+			"uix_pending_update_request",
+			"student_id",
+			unique=True,
+			sqlite_where=db.text("status = 'pending'"),
+			postgresql_where=db.text("status = 'pending'"),
+		),
 	)
 
 	student = db.relationship("Student", back_populates="update_requests")

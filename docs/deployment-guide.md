@@ -24,7 +24,7 @@ Notes:
 2. Build command:
    pip install -r requirements.txt
 3. Start command:
-   gunicorn run:app --workers 2 --threads 4 --timeout 120
+   gunicorn --worker-class eventlet -w 1 run:app --timeout 120
 4. Add a PostgreSQL database in Render and set DATABASE_URL from Render Postgres.
 5. Mount a persistent Render Disk to store uploads.
 
@@ -42,7 +42,7 @@ Gunicorn tuning note:
 2. Add PostgreSQL plugin/service.
 3. Set environment variables listed above.
 4. Set start command:
-   gunicorn run:app --workers 2 --threads 4 --timeout 120
+   gunicorn --worker-class eventlet -w 1 run:app --timeout 120
 5. Add Railway Volume and map it to:
    app/static/uploads
 

@@ -18,37 +18,44 @@ from app.blueprints.auth.forms import ChangePasswordForm
 from app.blueprints.auth.forms import LoginForm
 from app.extensions import bcrypt
 from app.extensions import limiter
-from app.models.user import User
+from app.models.user import User, FailedLogin
 from database.db import db
 
-# In-memory store for account lockouts: email -> {"attempts": int, "lockout_until": datetime or None}
-_failed_logins = {}
-
 def _is_locked_out(email):
-	record = _failed_logins.get(email)
+	record = FailedLogin.query.filter_by(email=email).first()
 	if not record:
 		return False
-	lockout_until = record.get("lockout_until")
+	lockout_until = record.lockout_until
 	if lockout_until:
+		if lockout_until.tzinfo is None:
+			lockout_until = lockout_until.replace(tzinfo=timezone.utc)
 		if datetime.now(timezone.utc) < lockout_until:
 			return True
 		else:
 			# Lockout expired, reset attempts
-			record["attempts"] = 0
-			record["lockout_until"] = None
+			record.attempts = 0
+			record.lockout_until = None
+			db.session.commit()
 	return False
 
 def _record_failed_attempt(email):
-	record = _failed_logins.setdefault(email, {"attempts": 0, "lockout_until": None})
-	record["attempts"] += 1
-	if record["attempts"] >= 5:
-		record["lockout_until"] = datetime.now(timezone.utc) + timedelta(minutes=15)
-		return True
-	return False
+	record = FailedLogin.query.filter_by(email=email).first()
+	if not record:
+		record = FailedLogin(email=email, attempts=0, lockout_until=None)
+		db.session.add(record)
+	record.attempts += 1
+	is_locked = False
+	if record.attempts >= 5:
+		record.lockout_until = datetime.now(timezone.utc) + timedelta(minutes=15)
+		is_locked = True
+	db.session.commit()
+	return is_locked
 
 def _reset_failed_attempts(email):
-	if email in _failed_logins:
-		_failed_logins.pop(email)
+	record = FailedLogin.query.filter_by(email=email).first()
+	if record:
+		db.session.delete(record)
+		db.session.commit()
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -64,8 +71,11 @@ def login():
 		password = form.password.data
 
 		if _is_locked_out(normalized_email):
-			record = _failed_logins.get(normalized_email)
-			remaining_time = record["lockout_until"] - datetime.now(timezone.utc)
+			record = FailedLogin.query.filter_by(email=normalized_email).first()
+			lockout_until = record.lockout_until
+			if lockout_until.tzinfo is None:
+				lockout_until = lockout_until.replace(tzinfo=timezone.utc)
+			remaining_time = lockout_until - datetime.now(timezone.utc)
 			minutes = max(1, int(remaining_time.total_seconds() / 60))
 			flash(f"Account temporarily locked due to too many failed login attempts. Please try again in {minutes} minutes.", "danger")
 			return render_template("auth/login.html", form=form)

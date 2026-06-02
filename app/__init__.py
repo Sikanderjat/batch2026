@@ -14,6 +14,7 @@ from app.extensions import limiter
 from app.extensions import login_manager
 from app.extensions import moment
 from app.extensions import socketio
+from app.extensions import migrate
 from config import get_config_class
 from database.db import db
 
@@ -30,6 +31,7 @@ def create_app(config_object=None) -> Flask:
 	configure_logging(app)
 
 	db.init_app(app)
+	migrate.init_app(app, db)
 	bcrypt.init_app(app)
 	csrf.init_app(app)
 	login_manager.init_app(app)
@@ -52,6 +54,7 @@ def create_app(config_object=None) -> Flask:
 	register_security_hooks(app)
 	register_error_handlers(app)
 	configure_cache_headers(app)
+	configure_security_headers(app)
 
 	return app
 
@@ -128,6 +131,29 @@ def configure_cache_headers(app: Flask) -> None:
 			response.headers["Cache-Control"] = "public, max-age=3600"
 		else:
 			response.headers.setdefault("Cache-Control", "no-store")
+		return response
+
+
+def configure_security_headers(app: Flask) -> None:
+	@app.after_request
+	def add_security_headers(response):
+		csp_policies = {
+			"default-src": "'self'",
+			"script-src": "'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.socket.io",
+			"style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+			"font-src": "'self' https://fonts.gstatic.com",
+			"img-src": "'self' data: http: https:",
+			"connect-src": "'self' ws: wss:",
+			"frame-ancestors": "'none'",
+			"object-src": "'none'",
+		}
+		csp_value = "; ".join(f"{k} {v}" for k, v in csp_policies.items())
+		response.headers["Content-Security-Policy"] = csp_value
+		response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+		response.headers["X-Frame-Options"] = "DENY"
+		response.headers["X-Content-Type-Options"] = "nosniff"
+		response.headers["X-XSS-Protection"] = "1; mode=block"
+		response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 		return response
 
 

@@ -1,6 +1,6 @@
 from flask import jsonify, render_template, request
 from flask_login import current_user, login_required
-from sqlalchemy import or_, and_
+from sqlalchemy import or_, and_, case, func
 
 from app.blueprints.chat import bp
 from app.models.message import Message
@@ -58,8 +58,8 @@ def chat_dm(user_id):
 @login_required
 def api_global_history():
     """Return paginated global chat history as JSON."""
-    page = max(request.args.get("page", 1, type=int), 1)
-    per_page = min(request.args.get("per_page", 50, type=int), 100)
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    per_page = max(1, min(request.args.get("per_page", 50, type=int) or 50, 100))
 
     pagination = (
         Message.query
@@ -80,8 +80,8 @@ def api_global_history():
 @login_required
 def api_dm_history(user_id):
     """Return paginated DM history between current user and specified user."""
-    page = max(request.args.get("page", 1, type=int), 1)
-    per_page = min(request.args.get("per_page", 50, type=int), 100)
+    page = max(request.args.get("page", 1, type=int) or 1, 1)
+    per_page = max(1, min(request.args.get("per_page", 50, type=int) or 50, 100))
 
     pagination = (
         Message.query
@@ -108,67 +108,54 @@ def api_dm_history(user_id):
 @bp.get("/api/recent-dms")
 @login_required
 def api_recent_dms():
-    """Return list of users the current user has recently DM'd with."""
-    # Subquery: all distinct user IDs the current user has messaged with
-    sent_to = (
-        db.session.query(Message.recipient_id.label("other_id"))
-        .filter(
-            Message.sender_id == current_user.id,
-            Message.recipient_id.isnot(None),
-            Message.is_deleted == False,  # noqa: E712
-        )
-        .distinct()
+    """Return list of users the current user has recently DM'd with, optimized to avoid N+1 queries."""
+    other_id_expr = case(
+        (Message.sender_id == current_user.id, Message.recipient_id),
+        else_=Message.sender_id
     )
 
-    received_from = (
-        db.session.query(Message.sender_id.label("other_id"))
-        .filter(
-            Message.recipient_id == current_user.id,
-            Message.is_deleted == False,  # noqa: E712
+    # Subquery: get the maximum message id for each conversation partner
+    max_msg_id_sub = (
+        db.session.query(
+            other_id_expr.label("other_id"),
+            func.max(Message.id).label("max_id")
         )
-        .distinct()
+        .filter(
+            Message.is_deleted == False,  # noqa: E712
+            Message.room_id.is_(None),
+            or_(
+                Message.sender_id == current_user.id,
+                Message.recipient_id == current_user.id
+            )
+        )
+        .group_by(other_id_expr)
+        .subquery()
     )
 
-    combined = sent_to.union(received_from).subquery()
-
-    users = (
-        User.query
-        .join(combined, User.id == combined.c.other_id)
+    # Main query: join the max_msg_id subquery to messages, users, and students
+    latest_messages = (
+        db.session.query(
+            User,
+            Student.photo,
+            Message.content,
+            Message.timestamp
+        )
+        .join(max_msg_id_sub, max_msg_id_sub.c.max_id == Message.id)
+        .join(User, User.id == max_msg_id_sub.c.other_id)
         .join(Student, Student.user_id == User.id)
         .filter(Student.is_deleted == False)  # noqa: E712
-        .order_by(User.name.asc())
+        .order_by(Message.timestamp.desc())
         .all()
     )
 
     result = []
-    for user in users:
-        # Get the latest message in this conversation
-        latest = (
-            Message.query
-            .filter(
-                Message.is_deleted == False,  # noqa: E712
-                Message.room_id.is_(None),
-                or_(
-                    and_(Message.sender_id == current_user.id, Message.recipient_id == user.id),
-                    and_(Message.sender_id == user.id, Message.recipient_id == current_user.id),
-                ),
-            )
-            .order_by(Message.timestamp.desc())
-            .first()
-        )
-        photo = None
-        if user.student:
-            photo = user.student.photo
-
+    for user, photo, content, timestamp in latest_messages:
         result.append({
             "id": user.id,
             "name": user.name,
             "photo": photo,
-            "last_message": latest.content[:50] if latest else "",
-            "last_timestamp": latest.timestamp.isoformat() if latest else None,
+            "last_message": content[:50] if content else "",
+            "last_timestamp": timestamp.isoformat() if timestamp else None,
         })
-
-    # Sort by latest message timestamp descending
-    result.sort(key=lambda x: x["last_timestamp"] or "", reverse=True)
 
     return jsonify({"users": result})

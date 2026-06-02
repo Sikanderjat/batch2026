@@ -536,7 +536,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js" integrity="sha384-2huaZvOR9iDzHqslqwpR87isEmrfxqyWOF7hr7BY6KG0+hVKLoEXMPUJw3ynWuhO" crossorigin="anonymous"></script>
 <script>
 (function() {
     'use strict';
@@ -729,11 +729,7 @@
                 list.innerHTML = '';
                 data.users.forEach(u => {
                     const initial = u.name ? u.name[0].toUpperCase() : '?';
-                    const photoHtml = u.photo
-                        ? `<img src="/static/uploads/profile_photos/${u.photo}" alt="${u.name}" class="room-avatar" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-                           <div class="room-avatar-placeholder" style="display:none;">${initial}</div>`
-                        : `<div class="room-avatar-placeholder">${initial}</div>`;
-
+                    
                     const isActive = currentRoomType === 'dm' && currentDmTargetId === u.id;
                     const item = document.createElement('div');
                     item.className = 'room-item' + (isActive ? ' active' : '');
@@ -741,14 +737,47 @@
                     item.dataset.userId = u.id;
                     item.dataset.userName = u.name;
                     item.onclick = function() { switchRoom('dm', u.id, u.name); };
-                    item.innerHTML = `
-                        ${photoHtml}
-                        <div class="room-info">
-                            <div class="room-name">${u.name}</div>
-                            <div class="room-preview">${u.last_message || 'No messages yet'}</div>
-                        </div>
-                        <div class="unread-badge" id="unread-dm-${u.id}" style="display:none;">0</div>
-                    `;
+
+                    const placeholder = document.createElement('div');
+                    placeholder.className = 'room-avatar-placeholder';
+                    placeholder.textContent = initial;
+
+                    if (u.photo) {
+                        const img = document.createElement('img');
+                        img.src = `/static/uploads/profile_photos/${u.photo}`;
+                        img.alt = u.name;
+                        img.className = 'room-avatar';
+                        img.onerror = function() {
+                            img.style.display = 'none';
+                            placeholder.style.display = 'flex';
+                        };
+                        placeholder.style.display = 'none';
+                        item.appendChild(img);
+                    }
+                    item.appendChild(placeholder);
+
+                    const info = document.createElement('div');
+                    info.className = 'room-info';
+
+                    const nameDiv = document.createElement('div');
+                    nameDiv.className = 'room-name';
+                    nameDiv.textContent = u.name;
+                    info.appendChild(nameDiv);
+
+                    const previewDiv = document.createElement('div');
+                    previewDiv.className = 'room-preview';
+                    previewDiv.textContent = u.last_message || 'No messages yet';
+                    info.appendChild(previewDiv);
+
+                    item.appendChild(info);
+
+                    const badge = document.createElement('div');
+                    badge.className = 'unread-badge';
+                    badge.id = `unread-dm-${u.id}`;
+                    badge.style.display = 'none';
+                    badge.textContent = '0';
+                    item.appendChild(badge);
+
                     list.appendChild(item);
                 });
             });
@@ -767,26 +796,34 @@
         bubble.className = 'msg-bubble ' + (isMine ? 'msg-outgoing' : 'msg-incoming');
         if (!animate) bubble.style.animation = 'none';
 
+        if (IS_ADMIN && !msg.is_deleted) {
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'msg-delete-btn';
+            deleteBtn.title = 'Delete';
+            deleteBtn.textContent = '🗑';
+            deleteBtn.onclick = function() { deleteMessage(msg.id); };
+            bubble.appendChild(deleteBtn);
+        }
+
+        const senderDiv = document.createElement('div');
+        senderDiv.className = 'msg-sender';
+        senderDiv.textContent = msg.sender_name || 'Unknown';
+        bubble.appendChild(senderDiv);
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'msg-content';
         if (msg.is_deleted) {
             bubble.classList.add('msg-deleted');
-            bubble.innerHTML = `
-                <div class="msg-sender">${msg.sender_name}</div>
-                <div class="msg-content">🗑 This message was deleted.</div>
-                <div class="msg-timestamp">${formatTime(msg.timestamp)}</div>
-            `;
+            contentDiv.textContent = '🗑 This message was deleted.';
         } else {
-            let deleteBtn = '';
-            if (IS_ADMIN) {
-                deleteBtn = `<button class="msg-delete-btn" onclick="deleteMessage(${msg.id})" title="Delete">🗑</button>`;
-            }
-
-            bubble.innerHTML = `
-                ${deleteBtn}
-                <div class="msg-sender">${msg.sender_name}</div>
-                <div class="msg-content">${msg.content}</div>
-                <div class="msg-timestamp">${formatTime(msg.timestamp)}</div>
-            `;
+            contentDiv.textContent = msg.content;
         }
+        bubble.appendChild(contentDiv);
+
+        const timeDiv = document.createElement('div');
+        timeDiv.className = 'msg-timestamp';
+        timeDiv.textContent = formatTime(msg.timestamp);
+        bubble.appendChild(timeDiv);
 
         container.appendChild(bubble);
     }

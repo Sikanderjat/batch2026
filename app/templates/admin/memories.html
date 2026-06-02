@@ -38,5 +38,26 @@
             </article>
         {% endfor %}
     </div>
+
+    {% if pagination and pagination.pages > 1 %}
+    <div class="mt-8 flex items-center justify-between gap-4">
+        <div class="text-xs text-cinema-muted">
+            Showing page {{ pagination.page }} of {{ pagination.pages }}
+        </div>
+        <div class="flex items-center gap-2">
+            {% if pagination.has_prev %}
+                <a href="{{ url_for(request.endpoint, page=pagination.prev_num, **request.view_args) }}" class="rounded-full border border-cinema-line bg-cinema-panel px-4 py-2 text-xs uppercase tracking-[0.14em] text-cinema-text hover:bg-cinema-line transition-all">Prev</a>
+            {% else %}
+                <span class="rounded-full border border-cinema-line/40 px-4 py-2 text-xs uppercase tracking-[0.14em] text-cinema-muted cursor-not-allowed">Prev</span>
+            {% endif %}
+
+            {% if pagination.has_next %}
+                <a href="{{ url_for(request.endpoint, page=pagination.next_num, **request.view_args) }}" class="rounded-full border border-cinema-line bg-cinema-panel px-4 py-2 text-xs uppercase tracking-[0.14em] text-cinema-text hover:bg-cinema-line transition-all">Next</a>
+            {% else %}
+                <span class="rounded-full border border-cinema-line/40 px-4 py-2 text-xs uppercase tracking-[0.14em] text-cinema-muted cursor-not-allowed">Next</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
 </section>
 {% endblock %}

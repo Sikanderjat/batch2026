@@ -11,4 +11,8 @@ class WallMessage(db.Model):
     is_anonymous = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=db.func.now())
 
+    __table_args__ = (
+        db.Index("idx_wall_messages_created_at", "created_at"),
+    )
+
     user = db.relationship("User", back_populates="wall_messages")

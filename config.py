@@ -66,6 +66,8 @@ def get_config_class():
     if env_name == "production":
         if not os.getenv("SECRET_KEY"):
             raise KeyError("SECRET_KEY environment variable is required when running in production mode!")
+        if not (os.getenv("DATABASE_URL") or os.getenv("DATABASE_URI")):
+            raise KeyError("DATABASE_URL environment variable is required when running in production mode!")
     mapping = {
         "development": DevelopmentConfig,
         "production": ProductionConfig,
